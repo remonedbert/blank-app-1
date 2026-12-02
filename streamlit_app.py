@@ -1,11 +1,14 @@
 """
-Unboxing Data – Dashboard Ulasan iPhone 15 128GB Pink (Shopee)
+Unboxing Data – Dashboard Analitik Ulasan iPhone 15 128GB Pink (Shopee)
 Kelompok 2 · Pengantar Sains Data
 
-Jalankan:  streamlit run app.py
+Jalankan:  streamlit run streamlit_app.py
 """
+import html
+import re
 import time
 from collections import Counter
+from contextlib import contextmanager
 from pathlib import Path
 
 import numpy as np
@@ -18,20 +21,34 @@ from sklearn.metrics import accuracy_score, confusion_matrix, f1_score, precisio
 from sklearn.model_selection import train_test_split
 from sklearn.tree import DecisionTreeClassifier
 
-st.set_page_config(page_title="Unboxing Data", page_icon="📱", layout="wide")
+st.set_page_config(page_title="Unboxing Data · Dashboard Ulasan", page_icon="📱", layout="wide",
+                   initial_sidebar_state="expanded")
+ss = st.session_state
 
-# ----------------------------------------------------------------------------
-# Konstanta & gaya
-# ----------------------------------------------------------------------------
-DATA_PATH = Path(__file__).parent / "data" / "ShopeeClean_final.xlsx"
-PINK, PINK_MUDA, ABU = "#D81B60", "#F48FB1", "#C4C4C4"
-WARNA_KAT = {"Detail": PINK, "Singkat": PINK_MUDA, "Tanpa teks": ABU}
+# =============================================================================
+# DESIGN TOKENS
+# =============================================================================
+BRAND = "#D81B60"        # magenta identitas
+INK = "#1F1F24"          # charcoal
+INK2 = "#4A4A55"
+MUTED = "#80808C"
+LINE = "#ECECF0"
+PALE = "#FDF0F5"         # pale pink
+NEUTRAL = "#B9B9C3"      # pembanding (gaya emphasis)
+SOFT = "#F2C1D4"         # batang non-sorotan
+# Kategori ulasan bersifat ordinal (lebih banyak teks = lebih gelap) – ramp satu hue, lolos validator.
+C_DETAIL, C_SINGKAT, C_TANPA = "#9C0F4C", "#D81B60", "#EE8DB3"
+WARNA_KAT = {"Detail": C_DETAIL, "Singkat": C_SINGKAT, "Tanpa teks": C_TANPA}
 URUTAN_KAT = ["Detail", "Singkat", "Tanpa teks"]
+FONT_PLOT = "Plus Jakarta Sans, Inter, Segoe UI, Arial, sans-serif"
+PLOT_CFG = {"displayModeBar": False, "responsive": True}
+
+DATA_PATH = Path(__file__).parent / "data" / "ShopeeClean_final.xlsx"
 ASPEK = {"Kinerja_Produk": "Kinerja", "Fitur_Terbaik": "Fitur", "Sepadan_Harga": "Harga"}
 BULAN = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"]
 SEED = 42  # seed pembagian data latih/uji
 
-# Stopwords: kata sambung & kata umum yang tidak membawa makna topik.
+# Stopwords: kata sambung & kata umum yang tidak membawa makna topik (hasil sama dengan laporan R).
 STOPWORDS = set("""
 dan di nya dengan banget ini hp juga tapi ga yg ya bgt ke sudah tidak bisa untuk aku an udah pas aja
 sama karna dari yang jadi tp karena gak lagi sekali dgn mau jg sih buat selalu cuma pake setelah udh
@@ -40,38 +57,237 @@ nih tuh kan pun lebih masih belum akan bakal biar kalau kalo klo trus terus juga
 dr dlm dalam pada oleh atau sebagai bahwa agar supaya hanya cuman cmn kali2 bgt2 bgtt bngt bngtt
 utk tuk sm smpe deg sy gw gue aq ak km kamu dia mereka kita kami kalian nya2 jd jdi lg lgi trs
 """.split())
-STOPWORDS -= {"ada", "kali", "sampe"}  # tetap dihitung, sesuai laporan R
+STOPWORDS -= {"ada", "kali", "sampe"}
 
-st.markdown(
-    f"""
+# Ikon garis (24px, stroke) untuk kartu & chip
+ICONS = {
+    "message": '<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>',
+    "text": '<path d="M17 6H3M21 12H3M15 18H3"/>',
+    "ruler": '<path d="M21.3 15.3a2.4 2.4 0 0 1 0 3.4l-2.6 2.6a2.4 2.4 0 0 1-3.4 0L2.7 8.7a2.4 2.4 0 0 1 0-3.4l2.6-2.6a2.4 2.4 0 0 1 3.4 0Z"/><path d="m14.5 12.5 2-2M11.5 9.5l2-2M8.5 6.5l2-2M17.5 15.5l2-2"/>',
+    "columns": '<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18M15 3v18"/>',
+    "database": '<ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14a9 3 0 0 0 18 0V5"/><path d="M3 12a9 3 0 0 0 18 0"/>',
+    "trash": '<path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>',
+    "percent": '<path d="M19 5 5 19"/><circle cx="6.5" cy="6.5" r="2.5"/><circle cx="17.5" cy="17.5" r="2.5"/>',
+    "star": '<path d="m12 2 3.1 6.3 6.9 1-5 4.9 1.2 6.8L12 17.8 5.8 21l1.2-6.8-5-4.9 6.9-1z"/>',
+    "target": '<circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/>',
+    "check": '<path d="M20 6 9 17l-5-5"/>',
+    "bulb": '<path d="M9 18h6M10 22h4M15.1 14c.2-1 .7-1.7 1.4-2.5A4.7 4.7 0 0 0 18 8 6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.4 2.5"/>',
+    "search": '<circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>',
+    "store": '<path d="m2 7 2-4h16l2 4M2 7v2a3 3 0 0 0 6 0 3 3 0 0 0 6 0 3 3 0 0 0 6 0V7M4 12v9h16v-9M10 21v-5h4v5"/>',
+    "user": '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
+    "alert": '<path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/>',
+    "calendar": '<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>',
+    "phone": '<rect x="5" y="2" width="14" height="20" rx="2"/><path d="M12 18h.01"/>',
+    "trend": '<path d="m22 7-8.5 8.5-5-5L2 17"/><path d="M16 7h6v6"/>',
+    "heart": '<path d="M19 14c1.5-1.5 3-3.2 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.8 0-3 .5-4.5 2-1.5-1.5-2.7-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4 3 5.5l7 7z"/>',
+    "branch": '<circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="8" r="3"/><path d="M6 9v6M18 11c0 4-6 3-9.5 6"/>',
+    "filter": '<path d="M22 3H2l8 9.5V19l4 2v-8.5z"/>',
+    "layers": '<path d="m12 2 10 5-10 5L2 7z"/><path d="m2 17 10 5 10-5M2 12l10 5 10-5"/>',
+    "book": '<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5z"/><path d="M4 19.5V21h16"/>',
+    "clock": '<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>',
+    "mouse": '<rect x="6" y="3" width="12" height="18" rx="6"/><path d="M12 7v4"/>',
+    "sliders": '<path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/>',
+}
+
+
+def icon(name, size=18):
+    return (f'<svg width="{size}" height="{size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" '
+            f'stroke-width="2" stroke-linecap="round" stroke-linejoin="round">{ICONS[name]}</svg>')
+
+
+# =============================================================================
+# CSS
+# =============================================================================
+st.markdown("""
 <style>
-  .block-container {{padding-top: 3.5rem; max-width: 1100px;}}
-  .eyebrow {{color:{PINK}; font-size:.78rem; font-weight:700; letter-spacing:.08em; text-transform:uppercase; margin-bottom:-.4rem}}
-  .sub {{color:#777; margin-top:-.6rem; margin-bottom:1rem}}
-  .callout {{background:#FCE4EC; border-radius:12px; padding:14px 18px; margin:6px 0 18px 0; line-height:1.55}}
-  .callout b.label {{color:{PINK}; font-size:.75rem; letter-spacing:.08em; margin-right:12px}}
-  .hl {{color:{PINK}; font-weight:700}}
-  .card {{border:1px solid #eee; border-radius:12px; padding:14px 18px; height:100%}}
-  .card .k {{color:#777; font-size:.85rem}}
-  .card .v {{font-size:2.2rem; font-weight:800; line-height:1.2}}
-  .card .v small {{font-size:1rem; color:#888; font-weight:600}}
-  .card .d {{color:#888; font-size:.82rem}}
-  .badge {{display:inline-block; padding:2px 10px; border-radius:999px; font-size:.75rem; font-weight:600; color:white}}
-  .quote {{background:#F7F7F7; border-radius:10px; padding:14px 18px; line-height:1.6}}
-  table.rev {{width:100%; border-collapse:collapse; font-size:.9rem}}
-  table.rev th {{text-align:left; color:#888; font-weight:600; font-size:.75rem; border-bottom:1px solid #ddd; padding:6px}}
-  table.rev td {{border-bottom:1px solid #eee; padding:8px 6px; vertical-align:top}}
+@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
+:root{--brand:#D81B60;--ink:#1F1F24;--ink2:#4A4A55;--muted:#80808C;--line:#ECECF0;--pale:#FDF0F5;
+      --font:'Plus Jakarta Sans',Inter,system-ui,-apple-system,'Segoe UI',sans-serif;}
+.stApp{background:#FAFAFA;}
+[data-testid="stMainMenu"],[data-testid="stAppDeployButton"],footer,[data-testid="stDecoration"]{display:none!important;}
+header[data-testid="stHeader"]{background:transparent;}
+.block-container,[data-testid="stMainBlockContainer"]{padding:1.4rem 2.2rem 3rem;max-width:1380px;}
+@media (max-width:640px){.block-container,[data-testid="stMainBlockContainer"]{padding:3.2rem 1rem 2rem;}}
+
+/* ---------- sidebar ---------- */
+section[data-testid="stSidebar"]{border-right:1px solid var(--line);}
+section[data-testid="stSidebar"] [data-testid="stSidebarUserContent"]{padding-top:.6rem;}
+.ud-brand{display:flex;gap:12px;align-items:center;margin:0 0 18px;}
+.ud-brand .logo{width:40px;height:40px;border-radius:12px;background:var(--brand);color:#fff;display:grid;place-items:center;flex:none;}
+.ud-brand .n{font-weight:800;font-size:1.08rem;color:var(--ink);letter-spacing:-.01em;line-height:1.2;}
+.ud-brand .s{font-size:.74rem;color:var(--muted);line-height:1.35;}
+.ud-side-lbl{font-size:.68rem;font-weight:800;letter-spacing:.12em;color:#A4A4AE;text-transform:uppercase;margin:6px 0 6px 2px;}
+section[data-testid="stSidebar"] [role="radiogroup"]{gap:2px;width:100%;}
+section[data-testid="stSidebar"] [role="radiogroup"] > div{width:100%;}
+section[data-testid="stSidebar"] [data-testid="stRadioOption"]{width:100%;margin:0;padding:9px 12px;border-radius:10px;transition:background .15s;}
+section[data-testid="stSidebar"] [data-testid="stRadioOption"] > div > div:first-child{display:none;}
+section[data-testid="stSidebar"] [data-testid="stRadioOption"] p{font-size:.88rem;font-weight:500;color:var(--ink2);}
+section[data-testid="stSidebar"] [data-testid="stRadioOption"] p span[role="img"]{margin-right:6px;color:#9A9AA6;font-size:1.15rem;}
+section[data-testid="stSidebar"] [data-testid="stRadioOption"]:hover{background:#F6F6F8;}
+section[data-testid="stSidebar"] [data-testid="stRadioOption"][data-selected="true"]{background:var(--pale);}
+section[data-testid="stSidebar"] [data-testid="stRadioOption"][data-selected="true"] p,
+section[data-testid="stSidebar"] [data-testid="stRadioOption"][data-selected="true"] p span[role="img"]{color:var(--brand);font-weight:700;}
+section[data-testid="stSidebar"] [data-testid="stDateInput"] input{font-size:.82rem;padding-left:10px;padding-right:4px;}
+.ud-side-foot{font-size:.74rem;color:#A4A4AE;margin-top:8px;line-height:1.5;}
+
+/* ---------- typography ---------- */
+.ud, .ud *{font-family:var(--font);}
+.ud-eyebrow{font-size:.72rem;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:var(--brand);}
+.ud-h1{font-size:clamp(1.55rem,2.3vw,2.1rem);font-weight:800;letter-spacing:-.025em;color:var(--ink);line-height:1.2;margin:.35rem 0 .45rem;}
+.ud-lead{color:var(--muted);font-size:.96rem;max-width:900px;line-height:1.65;}
+.ud-head{margin-bottom:16px;}
+.ud-lead b{color:var(--ink2);font-weight:600;}
+.hl{color:var(--brand);font-weight:700;}
+
+/* ---------- topbar ---------- */
+.ud-top{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;}
+.ud-top .crumb{font-size:.82rem;color:var(--muted);}
+.ud-top .crumb b{color:var(--ink);font-weight:700;}
+.ud-top .crumb span{margin:0 6px;color:#C9C9D1;}
+.ud-chips{display:flex;gap:6px;flex-wrap:wrap;}
+.ud-chip{display:inline-flex;align-items:center;gap:6px;background:#fff;border:1px solid var(--line);border-radius:999px;padding:5px 11px;font-size:.75rem;color:var(--ink2);font-weight:600;white-space:nowrap;}
+.ud-chip svg{color:var(--brand);}
+.ud-chip.strong{background:var(--ink);border-color:var(--ink);color:#fff;}
+.ud-chip.strong svg{color:#F48FB1;}
+.ud-steps{display:grid;grid-template-columns:repeat(8,1fr);gap:6px;margin:12px 0 22px;}
+.ud-steps div{height:4px;border-radius:4px;background:#E7E7EC;}
+.ud-steps div.done{background:#F2B8CE;}
+.ud-steps div.cur{background:var(--brand);}
+
+/* ---------- cards ---------- */
+div[class*="st-key-card_"]{background:#fff;border:1px solid var(--line);border-radius:16px;padding:18px 20px 12px;box-shadow:0 1px 2px rgba(20,20,30,.03);}
+.ud-ch{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:2px;}
+.ud-ch .t{font-size:1.02rem;font-weight:700;color:var(--ink);letter-spacing:-.01em;}
+.ud-ch .s{font-size:.8rem;color:var(--muted);margin-top:2px;line-height:1.5;}
+.ud-ch .b{flex:none;font-size:.72rem;font-weight:700;color:var(--ink2);background:#F4F4F6;border-radius:999px;padding:4px 10px;white-space:nowrap;}
+
+/* ---------- KPI ---------- */
+.ud-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(215px,1fr));gap:14px;margin:0 0 16px;}
+.ud-kpi{background:#fff;border:1px solid var(--line);border-radius:16px;padding:16px 18px 15px;min-width:0;}
+.ud-kpi .top{display:flex;justify-content:space-between;align-items:center;gap:8px;}
+.ud-kpi .lbl{font-size:.8rem;font-weight:600;color:var(--muted);}
+.ud-kpi .ic{width:36px;height:36px;border-radius:11px;background:#F4F4F6;color:var(--ink2);display:grid;place-items:center;flex:none;}
+.ud-kpi.accent .ic{background:var(--pale);color:var(--brand);}
+.ud-kpi .val{font-size:clamp(1.7rem,2.2vw,2.15rem);font-weight:800;letter-spacing:-.025em;color:var(--ink);margin:8px 0 4px;line-height:1.1;font-variant-numeric:tabular-nums;white-space:nowrap;}
+.ud-kpi.accent .val{color:var(--brand);}
+.ud-kpi .val small{font-size:.9rem;font-weight:600;color:var(--muted);margin-left:3px;letter-spacing:0;}
+.ud-kpi .val .arr{color:#C9C9D1;font-weight:600;margin:0 4px;}
+.ud-kpi .note{font-size:.79rem;color:var(--muted);line-height:1.45;}
+.ud-kpi .note b{color:var(--ink2);}
+.ud-delta{display:inline-block;font-size:.72rem;font-weight:700;border-radius:999px;padding:2px 8px;background:var(--pale);color:var(--brand);margin-right:4px;}
+
+/* ---------- finding & insight ---------- */
+.ud-finding{display:flex;gap:16px;align-items:flex-start;background:#fff;border:1px solid var(--line);border-left:4px solid var(--brand);border-radius:14px;padding:16px 20px;margin:2px 0 18px;}
+.ud-finding .tag{flex:none;font-size:.66rem;font-weight:800;letter-spacing:.1em;color:var(--brand);background:var(--pale);padding:5px 10px;border-radius:999px;text-transform:uppercase;margin-top:3px;}
+.ud-finding .txt{font-size:1.03rem;color:var(--ink);line-height:1.6;font-weight:500;}
+@media (max-width:640px){.ud-finding{flex-direction:column;gap:8px;}}
+.ud-insight{display:flex;gap:14px;background:var(--pale);border-radius:14px;padding:16px 18px;margin:2px 0 16px;}
+.ud-insight .ic{flex:none;width:34px;height:34px;border-radius:10px;background:#fff;color:var(--brand);display:grid;place-items:center;}
+.ud-insight .lbl{font-size:.68rem;font-weight:800;letter-spacing:.1em;color:var(--brand);text-transform:uppercase;margin-bottom:4px;}
+.ud-insight .ttl{font-weight:700;color:var(--ink);margin-bottom:4px;font-size:.98rem;}
+.ud-insight .body{color:var(--ink2);font-size:.92rem;line-height:1.65;}
+.ud-insight .body b{color:var(--ink);}
+
+/* ---------- misc components ---------- */
+.bdg{display:inline-flex;align-items:center;gap:6px;padding:3px 10px 3px 8px;border-radius:999px;background:#F4F4F6;font-size:.73rem;font-weight:600;color:var(--ink2);white-space:nowrap;}
+.bdg i{width:8px;height:8px;border-radius:50%;display:inline-block;}
+.ud-quote{background:#FAFAFB;border:1px solid var(--line);border-radius:12px;padding:16px 18px;color:var(--ink);line-height:1.7;font-size:.92rem;}
+.ud-quote .meta{margin-top:12px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-size:.77rem;color:var(--muted);}
+.ud-empty{border:1.5px dashed #E2E2E8;border-radius:12px;padding:26px 18px;text-align:center;color:var(--muted);font-size:.87rem;}
+.ud-empty svg{color:#C9C9D1;margin-bottom:6px;}
+mark{background:#FBD3E2;color:var(--ink);border-radius:3px;padding:0 2px;}
+.ud-split{display:flex;height:14px;border-radius:999px;overflow:hidden;gap:2px;margin:12px 0 14px;}
+.ud-split div{height:100%;}
+.ud-leg{display:grid;gap:8px;}
+.ud-leg .r{display:grid;grid-template-columns:auto 1fr auto auto;gap:10px;align-items:center;font-size:.86rem;color:var(--ink2);}
+.ud-leg .r i{width:10px;height:10px;border-radius:3px;display:inline-block;}
+.ud-leg .r .n{font-weight:700;color:var(--ink);font-variant-numeric:tabular-nums;text-align:right;}
+.ud-leg .r .p{color:var(--muted);font-variant-numeric:tabular-nums;width:52px;text-align:right;}
+.ud-big{font-size:clamp(2.3rem,3.6vw,3.1rem);font-weight:800;letter-spacing:-.03em;color:var(--brand);line-height:1;}
+.ud-big small{font-size:1rem;color:var(--muted);font-weight:600;letter-spacing:0;margin-left:6px;}
+.ud-rank{display:grid;gap:10px;margin-top:6px;}
+.ud-rank .r{display:grid;grid-template-columns:64px 1fr 36px;gap:10px;align-items:center;font-size:.84rem;color:var(--ink2);}
+.ud-rank .bar{height:8px;border-radius:999px;background:#F4F4F6;overflow:hidden;}
+.ud-rank .bar div{height:100%;background:var(--brand);border-radius:999px;}
+.ud-rank .n{font-weight:700;color:var(--ink);text-align:right;font-variant-numeric:tabular-nums;}
+.ud-gauge{position:relative;height:12px;background:#F4F4F6;border-radius:999px;margin:16px 0 26px;}
+.ud-gauge .f{position:absolute;left:0;top:0;bottom:0;background:var(--brand);border-radius:999px;}
+.ud-gauge .m{position:absolute;left:50%;top:-5px;bottom:-5px;width:2px;background:var(--ink);}
+.ud-gauge .ml{position:absolute;left:50%;top:18px;transform:translateX(-50%);font-size:.7rem;color:var(--muted);white-space:nowrap;}
+.ud-cloud{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:2px 14px;padding:12px 4px 10px;line-height:1.12;min-height:330px;}
+.ud-cloud span{cursor:default;border-radius:6px;padding:0 3px;letter-spacing:-.01em;}
+.ud-cloud span.on{background:var(--pale);outline:1.5px solid var(--brand);}
+
+/* ---------- grids ---------- */
+.ud-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(var(--min,230px),1fr));gap:14px;margin-bottom:16px;}
+.ud-tile{background:#fff;border:1px solid var(--line);border-radius:16px;padding:18px;min-width:0;}
+.ud-tile .k{font-size:.68rem;font-weight:800;letter-spacing:.11em;color:var(--brand);text-transform:uppercase;margin-bottom:8px;display:flex;gap:8px;align-items:center;}
+.ud-tile .h{font-weight:700;color:var(--ink);font-size:.98rem;margin-bottom:4px;}
+.ud-tile .d{color:var(--muted);font-size:.85rem;line-height:1.6;}
+.ud-tile .d b{color:var(--ink2);}
+.ud-tile .ic{width:38px;height:38px;border-radius:11px;background:var(--pale);color:var(--brand);display:grid;place-items:center;margin-bottom:12px;}
+.ud-pipe{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin:8px 0 6px;}
+.ud-pipe .st{background:#FAFAFB;border:1px solid var(--line);border-radius:12px;padding:14px;}
+.ud-pipe .no{width:28px;height:28px;border-radius:50%;background:#fff;border:1.5px solid var(--brand);color:var(--brand);font-weight:800;font-size:.74rem;display:grid;place-items:center;margin-bottom:10px;}
+.ud-pipe .t{font-weight:700;font-size:.9rem;color:var(--ink);margin-bottom:3px;}
+.ud-pipe .d{font-size:.78rem;color:var(--muted);line-height:1.5;}
+.ud-pipe .st.res{background:var(--ink);border-color:var(--ink);}
+.ud-pipe .st.res .t{color:#fff;} .ud-pipe .st.res .d{color:#C9C9D1;}
+.ud-pipe .st.res .no{background:var(--brand);color:#fff;border-color:var(--brand);}
+.ud-tags{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 6px;}
+.ud-tags span{font-size:.74rem;font-weight:600;padding:4px 10px;border-radius:999px;background:var(--pale);color:#9C0F4C;}
+.ud-tags.gray span{background:#F4F4F6;color:var(--ink2);text-decoration:line-through;text-decoration-color:#C9C9D1;}
+.ud-meta{display:grid;grid-template-columns:auto 1fr;gap:10px 18px;font-size:.88rem;margin:4px 0 6px;}
+.ud-meta dt{color:var(--muted);} .ud-meta dd{margin:0;color:var(--ink);font-weight:600;}
+.ud-hero{padding:6px 0 4px;}
+.ud-hero .h{font-size:clamp(2rem,3.5vw,2.9rem);font-weight:800;letter-spacing:-.035em;line-height:1.1;color:var(--ink);margin:.5rem 0 .8rem;}
+.ud-hero .h span{color:var(--brand);}
+.ud-dark{background:var(--ink);border-radius:18px;padding:24px 26px;margin:4px 0 16px;display:flex;gap:18px;}
+.ud-dark .ic{flex:none;width:42px;height:42px;border-radius:12px;background:var(--brand);color:#fff;display:grid;place-items:center;}
+.ud-dark .k{font-size:.68rem;font-weight:800;letter-spacing:.12em;color:#F48FB1;text-transform:uppercase;margin-bottom:6px;}
+.ud-dark .x{color:#EDEDF2;font-size:1.04rem;line-height:1.7;font-weight:500;}
+@media (max-width:640px){.ud-dark{flex-direction:column;}}
+.ud-find .v{font-size:clamp(1.7rem,2.4vw,2.2rem);font-weight:800;letter-spacing:-.03em;color:var(--ink);line-height:1.1;margin:4px 0 10px;white-space:nowrap;}
+.ud-find .v small{font-size:.9rem;color:var(--muted);font-weight:600;margin:0 4px;}
+.ud-find.accent .v{color:var(--brand);}
+.ud-find .top{display:flex;justify-content:space-between;align-items:center;}
+.ud-find .no{font-size:.72rem;font-weight:800;color:var(--brand);background:var(--pale);border-radius:8px;padding:3px 8px;}
+.ud-find .src{font-size:.7rem;color:var(--muted);font-weight:600;}
+
+/* ---------- table ---------- */
+.ud-tbl-wrap{overflow-x:auto;border:1px solid var(--line);border-radius:12px;margin:6px 0 4px;}
+table.ud-tbl{width:100%;border-collapse:separate;border-spacing:0;font-size:.86rem;min-width:640px;margin:0!important;border:none!important;}
+table.ud-tbl th,table.ud-tbl td{border:none!important;}
+table.ud-tbl thead th{border-bottom:1px solid var(--line)!important;background:#FAFAFB;color:var(--muted);font-size:.68rem;letter-spacing:.08em;text-transform:uppercase;font-weight:700;padding:11px 14px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap;}
+table.ud-tbl tbody td{border-bottom:1px solid #F3F3F6!important;padding:13px 14px;border-bottom:1px solid #F3F3F6;vertical-align:top;color:#2A2A33;line-height:1.6;}
+table.ud-tbl tbody tr:nth-child(even) td{background:#FCFCFD;}
+table.ud-tbl tbody tr:hover td{background:#FDF5F8;}
+table.ud-tbl tbody tr:last-child td{border-bottom:none!important;}
+.ud-tbl-wrap .stMarkdown, .ud-tbl-wrap p{margin:0;}
+table.ud-tbl .num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap;}
+table.ud-tbl .dt{white-space:nowrap;color:var(--ink2);font-weight:500;}
+table.ud-tbl .best{font-weight:800;color:var(--brand);}
+table.ud-tbl td.mdl{font-weight:600;color:var(--ink);}
+
+/* widgets */
+[data-testid="stExpander"] details{border-radius:14px;border-color:var(--line);background:#fff;}
+div[data-testid="stSegmentedControl"]{margin-bottom:0;}
 </style>
-""",
-    unsafe_allow_html=True,
-)
+""", unsafe_allow_html=True)
 
 
-# ----------------------------------------------------------------------------
-# Helper format & komponen
-# ----------------------------------------------------------------------------
+# =============================================================================
+# HELPER
+# =============================================================================
+def md(s):
+    """Render HTML (baris diratakan agar markdown tidak menganggapnya blok kode)."""
+    st.markdown(re.sub(r"\n\s*", " ", s).strip(), unsafe_allow_html=True)
+
+
 def fnum(x, d=0):
     """Format angka gaya Indonesia: 1.234,5"""
+    if x is None or (isinstance(x, float) and np.isnan(x)):
+        return "–"
     s = f"{x:,.{d}f}"
     return s.replace(",", "X").replace(".", ",").replace("X", ".")
 
@@ -80,59 +296,116 @@ def tgl(ts):
     return f"{ts.day} {BULAN[ts.month - 1]} {ts.year}"
 
 
-def header(no, judul, sub, eyebrow):
-    st.markdown(f'<div class="eyebrow">{no} · {eyebrow}</div>', unsafe_allow_html=True)
-    st.markdown(f"## {judul}")
-    st.markdown(f'<div class="sub">{sub}</div>', unsafe_allow_html=True)
-
-
-def callout(html, label="TEMUAN UTAMA"):
-    st.markdown(f'<div class="callout"><b class="label">{label}</b>{html}</div>', unsafe_allow_html=True)
-
-
-def card(label, value, desc="", unit="", accent=False):
-    color = PINK if accent else "#1A1A1A"
-    st.markdown(
-        f'<div class="card"><div class="k">{label}</div>'
-        f'<div class="v" style="color:{color}">{value}<small>{unit}</small></div>'
-        f'<div class="d">{desc}</div></div>',
-        unsafe_allow_html=True,
-    )
-
-
-def badge(kat):
-    return f'<span class="badge" style="background:{WARNA_KAT[kat]}">{kat}</span>'
-
-
-def gaya(fig, h=360, legend=True):
-    fig.update_layout(
-        template="plotly_white",
-        height=h,
-        margin=dict(l=10, r=10, t=30, b=10),
-        legend=dict(orientation="h", y=1.08, x=0, traceorder="normal") if legend else None,
-        showlegend=legend,
-        font=dict(size=12),
-        hoverlabel=dict(bgcolor="white"),
-    )
-    return fig
-
-
 def bulan_label(periods):
     return [f"{BULAN[p.month - 1]} {str(p.year)[2:]}" for p in periods]
 
 
-# ----------------------------------------------------------------------------
-# Data
-# ----------------------------------------------------------------------------
+def esc(s):
+    return html.escape(str(s))
+
+
+def badge(kat):
+    return f'<span class="bdg"><i style="background:{WARNA_KAT[kat]}"></i>{kat}</span>'
+
+
+def judul(no, eyebrow, title, lead):
+    md(f'<div class="ud ud-head"><div class="ud-eyebrow">{no} · {eyebrow}</div><div class="ud-h1">{title}</div>'
+       f'<div class="ud-lead">{lead}</div></div>')
+
+
+def temuan(teks):
+    md(f'<div class="ud ud-finding"><div class="tag">Temuan utama</div><div class="txt">{teks}</div></div>')
+
+
+def insight(body, label="Apa artinya", title=None, ic="bulb"):
+    t = f'<div class="ttl">{title}</div>' if title else ""
+    md(f'<div class="ud ud-insight"><div class="ic">{icon(ic)}</div><div><div class="lbl">{label}</div>{t}'
+       f'<div class="body">{body}</div></div></div>')
+
+
+def kpis(items):
+    """items: list of dict(label, value, unit, note, ic, accent)"""
+    cards = ""
+    for it in items:
+        cls = "ud-kpi accent" if it.get("accent") else "ud-kpi"
+        unit = f'<small>{it["unit"]}</small>' if it.get("unit") else ""
+        cards += (f'<div class="{cls}"><div class="top"><div class="lbl">{it["label"]}</div>'
+                  f'<div class="ic">{icon(it.get("ic", "star"))}</div></div>'
+                  f'<div class="val">{it["value"]}{unit}</div><div class="note">{it.get("note", "")}</div></div>')
+    md(f'<div class="ud ud-kpis">{cards}</div>')
+
+
+def ch(title, sub="", badge_txt=None):
+    b = f'<div class="b">{badge_txt}</div>' if badge_txt else ""
+    s = f'<div class="s">{sub}</div>' if sub else ""
+    md(f'<div class="ud ud-ch"><div><div class="t">{title}</div>{s}</div>{b}</div>')
+
+
+@contextmanager
+def card(key, title=None, sub="", badge_txt=None):
+    c = st.container(key=f"card_{key}")
+    with c:
+        if title:
+            ch(title, sub, badge_txt)
+        yield c
+
+
+def quote(r, kata=None):
+    teks = esc(r.Ulasan_Clean)
+    if kata:
+        teks = re.sub(rf"\b({re.escape(kata)})\b", r"<mark>\1</mark>", teks)
+    return (f'<div class="ud ud-quote">“{teks}”<div class="meta">{badge(r.Kategori)}'
+            f'<span>{tgl(r.Waktu_Ulasan)}</span><span>·</span><span>{fnum(r.Suka)} suka</span><span>·</span>'
+            f'<span>{int(r.Panjang)} karakter</span></div></div>')
+
+
+def kosong_box(teks, ic="mouse"):
+    return f'<div class="ud ud-empty">{icon(ic, 26)}<br>{teks}</div>'
+
+
+def style(fig, h=320, legend=False, hbar=False, top=None):
+    fig.update_layout(
+        template="plotly_white", height=h, paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)",
+        font=dict(family=FONT_PLOT, size=12, color=INK2),
+        margin=dict(l=4, r=14, t=top if top is not None else (44 if legend else 14), b=6),
+        showlegend=legend,
+        legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="left", x=0, traceorder="normal",
+                    font=dict(size=12, color=INK2), itemclick=False, itemdoubleclick=False),
+        hoverlabel=dict(bgcolor=INK, bordercolor=INK, font=dict(family=FONT_PLOT, color="#FFFFFF", size=12)),
+        bargap=.3, barcornerradius=4, dragmode=False,
+    )
+    ax = dict(zeroline=False, ticks="", tickfont=dict(color=MUTED, size=11),
+              title_font=dict(color=MUTED, size=12), automargin=True, fixedrange=True)
+    if hbar:
+        fig.update_xaxes(showgrid=False, showline=False, **ax)
+        fig.update_yaxes(showgrid=False, showline=False, **ax)
+    else:
+        fig.update_xaxes(showgrid=False, showline=True, linecolor="#E2E2E8", **ax)
+        fig.update_yaxes(showgrid=True, gridcolor="#F1F1F4", showline=False, **ax)
+    return fig
+
+
+def show(fig, key=None, **kw):
+    return st.plotly_chart(fig, width="stretch", config=PLOT_CFG, key=key, **kw)
+
+
+def sel_points(key):
+    try:
+        return ss[key].selection.points or []
+    except (KeyError, AttributeError):
+        return []
+
+
+# =============================================================================
+# DATA
+# =============================================================================
 def cari_file_data():
     """Cari file Excel di beberapa lokasi umum (folder data/, folder aplikasi, folder kerja)."""
     base = Path(__file__).parent
-    kandidat = [DATA_PATH, base / "ShopeeClean_final.xlsx", Path.cwd() / "data" / "ShopeeClean_final.xlsx",
-                Path.cwd() / "ShopeeClean_final.xlsx"]
-    for p in kandidat:
+    for p in [DATA_PATH, base / "ShopeeClean_final.xlsx", Path.cwd() / "data" / "ShopeeClean_final.xlsx",
+              Path.cwd() / "ShopeeClean_final.xlsx"]:
         if p.exists():
             return p
-    # nama file berbeda? ambil .xlsx pertama yang namanya memuat "shopee"
     for folder in {base, base / "data", Path.cwd(), Path.cwd() / "data"}:
         if folder.exists():
             for p in sorted(folder.glob("*.xlsx")):
@@ -166,194 +439,265 @@ if _path is not None:
     df_all = load_data(str(_path))
 else:
     st.warning("File data **ShopeeClean_final.xlsx** tidak ditemukan di repo. Unggah file Excel-nya di bawah, "
-               "atau simpan file itu di folder `data/` pada repo GitHub agar dimuat otomatis.")
+               "atau simpan file itu di repo GitHub agar dimuat otomatis.")
     _up = st.file_uploader("Unggah ShopeeClean_final.xlsx", type=["xlsx"])
     if _up is None:
         st.stop()
     df_all = load_data(_up)
+
+df_all = df_all.copy()
 MEDIAN = float(df_all.loc[df_all["Ada_Teks"], "Panjang"].median())
-if "ambang" not in st.session_state:
-    st.session_state.ambang = int(MEDIAN)
-df_all["Kategori"] = kategori(df_all, st.session_state.ambang)
+if "ambang" not in ss:
+    ss.ambang = int(MEDIAN)
+df_all["Kategori"] = kategori(df_all, ss.ambang)
 ALL_MONTHS = pd.period_range(df_all["Bulan"].min(), df_all["Bulan"].max(), freq="M")
+DMIN, DMAX = df_all["Waktu_Ulasan"].min().date(), df_all["Waktu_Ulasan"].max().date()
+TAHUN_OPS = sorted(int(t) for t in df_all["Tahun"].unique())
 
-# ----------------------------------------------------------------------------
-# Sidebar: navigasi + filter global
-# ----------------------------------------------------------------------------
-HALAMAN = [
-    "01 · Ringkasan Proyek",
-    "02 · Data & Preprocessing",
-    "03 · Overview",
-    "04 · Waktu & Panjang",
-    "05 · Isi Ulasan",
-    "06 · Model Prediksi",
-    "07 · Insight & Rekomendasi",
-    "08 · Lampiran: Cari Ulasan",
+# =============================================================================
+# NAVIGASI & FILTER (sidebar)
+# =============================================================================
+HAL = [
+    ("ringkasan", "01", "Ringkasan Proyek", ":material/space_dashboard:", False),
+    ("data", "02", "Data & Preprocessing", ":material/database:", False),
+    ("overview", "03", "Overview", ":material/insights:", True),
+    ("waktu", "04", "Waktu & Panjang", ":material/schedule:", True),
+    ("isi", "05", "Isi Ulasan", ":material/forum:", True),
+    ("model", "06", "Model Prediksi", ":material/model_training:", False),
+    ("insight", "07", "Insight & Rekomendasi", ":material/lightbulb:", False),
+    ("cari", "08", "Cari Ulasan", ":material/manage_search:", True),
 ]
+KEYS = [h[0] for h in HAL]
+INFO = {h[0]: h for h in HAL}
+
+if "nav" not in ss:
+    ss.nav = KEYS[0]
+if "f_dari" not in ss:
+    ss.f_dari = DMIN
+if "f_sampai" not in ss:
+    ss.f_sampai = DMAX
+if "f_tahun" not in ss:
+    ss.f_tahun = TAHUN_OPS
+if "f_kat" not in ss:
+    ss.f_kat = URUTAN_KAT
+
+
+def go_to(k):
+    ss.nav = k
+
+
+def reset_filter():
+    ss.f_dari, ss.f_sampai, ss.f_tahun, ss.f_kat = DMIN, DMAX, TAHUN_OPS, URUTAN_KAT
+
+
 with st.sidebar:
-    st.markdown(f"### 📱 Unboxing Data\n<span style='color:#888'>Analisis ulasan iPhone 15 128GB Pink · Shopee</span>",
-                unsafe_allow_html=True)
-    halaman = st.radio("Halaman", HALAMAN, label_visibility="collapsed")
+    md(f'<div class="ud ud-brand"><div class="logo">{icon("phone", 20)}</div><div><div class="n">Unboxing Data</div>'
+       f'<div class="s">Ulasan iPhone 15 128GB Pink · Shopee</div></div></div>')
+    md('<div class="ud ud-side-lbl">Menu analisis</div>')
+    st.radio("Navigasi", KEYS, key="nav", label_visibility="collapsed",
+             format_func=lambda k: f"{INFO[k][3]}  {INFO[k][1]} · {INFO[k][2]}")
     st.divider()
-    st.markdown("**Filter** · berlaku di halaman 03, 04, 05, 08")
-    dmin, dmax = df_all["Waktu_Ulasan"].min().date(), df_all["Waktu_Ulasan"].max().date()
-    rentang = st.date_input("Rentang tanggal", (dmin, dmax), min_value=dmin, max_value=dmax)
-    tahun_ops = sorted(df_all["Tahun"].unique())
-    tahun = st.multiselect("Tahun", tahun_ops, default=tahun_ops)
-    kat = st.multiselect("Kategori ulasan", URUTAN_KAT, default=URUTAN_KAT)
-    st.caption(f"Ambang Detail: **{st.session_state.ambang} karakter** (ubah di halaman 04)")
-    st.divider()
-    st.caption("Kelompok 2 · Pengantar Sains Data")
+    md('<div class="ud ud-side-lbl">Filter data</div>')
+    st.caption("Berlaku di halaman 03, 04, 05, dan 08")
+    st.date_input("Dari tanggal", min_value=DMIN, max_value=DMAX, key="f_dari", format="DD/MM/YYYY")
+    st.date_input("Sampai tanggal", min_value=DMIN, max_value=DMAX, key="f_sampai", format="DD/MM/YYYY")
+    st.multiselect("Tahun", TAHUN_OPS, key="f_tahun", placeholder="Pilih tahun")
+    st.multiselect("Kategori ulasan", URUTAN_KAT, key="f_kat", placeholder="Pilih kategori")
+    st.button("Reset filter", icon=":material/restart_alt:", on_click=reset_filter, width="stretch")
+    md(f'<div class="ud ud-side-foot">Ambang Detail saat ini: <b>{ss.ambang} karakter</b> (atur di halaman 04).'
+       f'<br><br>Kelompok 2 · Pengantar Sains Data</div>')
 
-if isinstance(rentang, (tuple, list)) and len(rentang) == 2:
-    t0, t1 = pd.Timestamp(rentang[0]), pd.Timestamp(rentang[1]) + pd.Timedelta(days=1)
-else:
-    t0, t1 = pd.Timestamp(dmin), pd.Timestamp(dmax) + pd.Timedelta(days=1)
-df = df_all[
-    (df_all["Waktu_Ulasan"] >= t0) & (df_all["Waktu_Ulasan"] < t1)
-    & df_all["Tahun"].isin(tahun) & df_all["Kategori"].isin(kat)
-].copy()
+_a, _b = ss.f_dari or DMIN, ss.f_sampai or DMAX
+if _a > _b:
+    _a, _b = _b, _a
+T0, T1 = pd.Timestamp(_a), pd.Timestamp(_b) + pd.Timedelta(days=1)
+df = df_all[(df_all["Waktu_Ulasan"] >= T0) & (df_all["Waktu_Ulasan"] < T1)
+            & df_all["Tahun"].isin(ss.f_tahun) & df_all["Kategori"].isin(ss.f_kat)].copy()
 dft = df[df["Ada_Teks"]]  # ulasan berteks (terfilter)
+IDX = KEYS.index(ss.nav)
 
 
-def kosong():
+def chip(ic, teks, strong=False):
+    return f'<span class="ud-chip{" strong" if strong else ""}">{icon(ic, 14)}{teks}</span>'
+
+
+def topbar():
+    k, no, nama, _, filtered = HAL[IDX]
+    steps = "".join(f'<div class="{"cur" if j == IDX else ("done" if j < IDX else "")}" title="{HAL[j][1]} · {HAL[j][2]}"></div>'
+                    for j in range(len(HAL)))
+    if filtered:
+        th = "Semua tahun" if sorted(ss.f_tahun) == TAHUN_OPS else (", ".join(map(str, sorted(ss.f_tahun))) or "Tidak ada tahun")
+        kt = "Semua kategori" if set(ss.f_kat) == set(URUTAN_KAT) else (", ".join(ss.f_kat) or "Tidak ada kategori")
+        chips = (chip("calendar", f"{tgl(T0)} – {tgl(T1 - pd.Timedelta(days=1))}") + chip("filter", th)
+                 + chip("layers", kt) + chip("message", f"{fnum(len(df))} ulasan", strong=True))
+    else:
+        chips = chip("database", "Seluruh data · tidak terpengaruh filter")
+    md(f'<div class="ud"><div class="ud-top"><div class="crumb">Dashboard<span>/</span><b>{no} · {nama}</b>'
+       f'<span>·</span>langkah {IDX + 1} dari {len(HAL)}</div><div class="ud-chips">{chips}</div></div>'
+       f'<div class="ud-steps">{steps}</div></div>')
+
+
+def nav_bawah():
+    st.write("")
+    a, _, b = st.columns([1, 1.2, 1])
+    if IDX > 0:
+        p = HAL[IDX - 1]
+        a.button(f"{p[1]} · {p[2]}", icon=":material/arrow_back:", on_click=go_to, args=(p[0],),
+                 width="stretch", key="nav_prev")
+    if IDX < len(HAL) - 1:
+        n = HAL[IDX + 1]
+        b.button(f"{n[1]} · {n[2]}", icon=":material/arrow_forward:", icon_position="right", type="primary",
+                 on_click=go_to, args=(n[0],), width="stretch", key="nav_next")
+
+
+def butuh_data():
     if df.empty:
-        st.warning("Tidak ada ulasan yang cocok dengan filter. Longgarkan filter di sidebar.")
+        md(kosong_box("Tidak ada ulasan yang cocok dengan filter.<br>Longgarkan filter di sidebar atau klik "
+                      "<b>Reset filter</b>.", "filter"))
+        nav_bawah()
         st.stop()
 
 
-# ============================================================================
+# =============================================================================
 # 01 · RINGKASAN PROYEK
-# ============================================================================
-def hal_01():
+# =============================================================================
+def hal_ringkasan():
     n, nt = len(df_all), int(df_all["Ada_Teks"].sum())
-    st.markdown(f'<div class="eyebrow">01 · Ringkasan Proyek</div>', unsafe_allow_html=True)
-    st.markdown(f"# {fnum(n)} ulasan pembeli, <span style='color:{PINK}'>apa yang mereka pedulikan?</span>",
-                unsafe_allow_html=True)
-    st.markdown(
-        f"Kami mengumpulkan ulasan iPhone 15 128GB Pink di Shopee yang ditulis antara "
-        f"**{tgl(df_all['Waktu_Ulasan'].min())}** dan **{tgl(df_all['Waktu_Ulasan'].max())}**, "
-        "membersihkannya di R, lalu menganalisis siapa yang menulis, kapan, apa isinya, "
-        "dan apakah panjang ulasan bisa diprediksi."
-    )
-    c = st.columns(4)
-    with c[0]: card("Ulasan bersih", fnum(n), "dari <b>1.000</b> baris hasil scraping", accent=True)
-    with c[1]: card("Variabel inti", "8", "diseleksi dari <b>20</b> variabel mentah")
-    with c[2]: card("Ulasan berisi teks", fnum(nt), f"<b>{fnum(nt / n * 100, 1)}%</b> dari seluruh ulasan")
-    with c[3]: card("Median panjang ulasan", fnum(MEDIAN), "batas ulasan Detail dan Singkat", unit=" karakter")
+    freq = hitung_kata(df_all.loc[df_all["Ada_Teks"], "Kata"])
+    kata1 = freq.most_common(1)[0][0]
+    n_kinerja = int(df_all["Isi_Kinerja"].sum())
+
+    left, right = st.columns([1.55, 1], gap="large")
+    with left:
+        md(f'<div class="ud ud-hero"><div class="ud-eyebrow">01 · Ringkasan proyek</div>'
+           f'<div class="h">{fnum(n)} ulasan pembeli, <span>apa yang mereka pedulikan?</span></div>'
+           f'<div class="ud-lead">Kami mengumpulkan ulasan iPhone 15 128GB Pink di Shopee yang ditulis antara '
+           f'<b>{tgl(df_all["Waktu_Ulasan"].min())}</b> dan <b>{tgl(df_all["Waktu_Ulasan"].max())}</b>, '
+           f'membersihkannya di R, lalu menganalisis <b>siapa</b> yang menulis, <b>kapan</b>, <b>apa isinya</b>, '
+           f'dan apakah <b>panjang ulasan bisa diprediksi</b>.</div></div>')
+        st.write("")
+        st.button("Mulai jelajahi data", icon=":material/arrow_forward:", icon_position="right", type="primary",
+                  on_click=go_to, args=("data",))
+    with right:
+        with card("meta", "Profil proyek", "Objek, sumber, dan metode"):
+            md('<dl class="ud ud-meta"><dt>Produk</dt><dd>Apple iPhone 15 128GB Pink</dd>'
+               '<dt>Platform</dt><dd>Shopee Indonesia</dd>'
+               '<dt>Sumber</dt><dd>ipb.link/sumber-psd-kel2</dd>'
+               '<dt>Pengumpulan</dt><dd>Web scraping · Instant Data Scraper</dd>'
+               '<dt>Unit observasi</dt><dd>1 baris = 1 ulasan</dd>'
+               '<dt>Pengolahan</dt><dd>Pembersihan &amp; analisis di R</dd></dl>')
     st.write("")
-    a, b, c2 = st.columns(3)
+    kpis([
+        dict(label="Ulasan bersih", value=fnum(n), note="dari <b>1.000</b> baris hasil scraping", ic="message", accent=True),
+        dict(label="Ulasan berisi teks", value=fnum(nt), note=f"<b>{fnum(nt / n * 100, 1)}%</b> dari seluruh ulasan", ic="text"),
+        dict(label="Median panjang ulasan", value=fnum(MEDIAN), unit="karakter", note="batas ulasan Detail dan Singkat", ic="ruler"),
+        dict(label="Variabel inti", value="8", note="diseleksi dari <b>20</b> variabel mentah", ic="columns"),
+    ])
+
+    md('<div class="ud ud-eyebrow" style="margin:8px 0 10px">Tiga sorotan</div>')
+    md(f'<div class="ud ud-grid" style="--min:240px">'
+       f'<div class="ud-tile ud-find accent"><div class="v">{fnum(nt / n * 100, 1)}%</div><div class="h">menulis ulasan teks</div>'
+       f'<div class="d">Mayoritas pembeli tidak hanya memberi nilai, tetapi juga bercerita.</div></div>'
+       f'<div class="ud-tile ud-find"><div class="v">“{kata1}”</div><div class="h">kata paling sering</div>'
+       f'<div class="d">Rasa aman saat membeli online menjadi tema utama ulasan.</div></div>'
+       f'<div class="ud-tile ud-find"><div class="v">{n_kinerja}</div><div class="h">menilai aspek kinerja</div>'
+       f'<div class="d">Jauh lebih sering diisi daripada aspek fitur dan harga.</div></div></div>')
+
+    a, b = st.columns([1, 2.3], gap="medium")
     with a:
-        st.markdown(f'<div class="card"><div class="eyebrow">Tujuan</div><br>Memahami bagaimana konsumen menilai '
-                    'iPhone 15 Pink di Shopee, dan bagaimana aspek penilaian (kinerja, fitur, kesepadanan harga) '
-                    'berkaitan dengan karakteristik ulasan yang ditulis.</div>', unsafe_allow_html=True)
+        with card("tujuan", "Tujuan analisis"):
+            md('<div class="ud" style="color:#4A4A55;line-height:1.7;font-size:.93rem;padding:4px 0 8px">'
+               'Memahami bagaimana konsumen menilai iPhone 15 Pink di Shopee, dan bagaimana aspek penilaian '
+               '(<b>kinerja, fitur, kesepadanan harga</b>) berkaitan dengan karakteristik ulasan yang ditulis.</div>')
     with b:
-        st.markdown('<div class="card"><div class="eyebrow">Objek & Sumber</div><br>Produk: Apple iPhone 15 128GB Pink'
-                    '<br>Platform: Shopee Indonesia<br>Tautan: ipb.link/sumber-psd-kel2</div>', unsafe_allow_html=True)
-    with c2:
-        st.markdown('<div class="card"><div class="eyebrow">Metode Pengumpulan</div><br>Web scraping dengan Instant '
-                    'Data Scraper<br>Unit observasi: 1 baris = 1 ulasan<br>Pembersihan & analisis di R</div>',
-                    unsafe_allow_html=True)
+        with card("cara", "Cara membaca dashboard", "Halaman disusun sebagai alur cerita: data → pola → isi → model → kesimpulan"):
+            tiles = [("filter", "Filter", "Persempit data", "Tanggal, tahun, dan kategori di sidebar mengubah halaman 03, 04, 05, dan 08."),
+                     ("mouse", "Klik", "Jelajahi grafik", "Klik titik sebar, batang tahun, atau batang kata untuk membaca dan memfilter."),
+                     ("sliders", "Simulasi", "Uji asumsi", "Geser ambang Detail, putar tren per tahun, dan coba kalkulator model."),
+                     ("search", "Sumber", "Cek ulasan asli", "Setiap angka dihitung langsung dari data bersih dan bisa ditelusuri di halaman 08.")]
+            md('<div class="ud ud-grid" style="--min:135px;margin:8px 0 4px">' + "".join(
+                f'<div class="ud-tile" style="padding:14px;background:#FAFAFB"><div class="k">{icon(i, 14)}{k}</div>'
+                f'<div class="h" style="font-size:.9rem">{h}</div><div class="d" style="font-size:.8rem">{d}</div></div>'
+                for i, k, h, d in tiles) + '</div>')
     st.write("")
-    st.markdown("#### Cara membaca dashboard")
-    st.caption("Halaman disusun sebagai alur cerita: data → pola → isi → model → kesimpulan")
-    c = st.columns(4)
-    info = [
-        ("FILTER", "Persempit data", "Tanggal, tahun, dan kategori di sidebar mengubah halaman 03, 04, 05, dan 08."),
-        ("KLIK", "Jelajahi grafik", "Klik titik pada grafik sebar atau pilih kata untuk membaca ulasan asli."),
-        ("SIMULASI", "Uji asumsi", "Geser ambang Detail, putar tren per tahun, dan coba kalkulator model."),
-        ("SUMBER", "Cek angka", "Setiap angka dihitung langsung dari file data bersih."),
-    ]
-    for col, (k, j, t) in zip(c, info):
-        with col:
-            st.markdown(f'<div class="card"><div class="k">{k}</div><b>{j}</b><div class="d">{t}</div></div>',
-                        unsafe_allow_html=True)
-    st.write("")
-    with st.expander("Kamus 8 variabel inti"):
-        st.table(pd.DataFrame({
-            "Variabel": ["Waktu_Ulasan", "Kinerja_Produk", "Fitur_Terbaik", "Sepadan_Harga", "Jumlah_Suka",
-                         "Ulasan_Clean", "Token_Ulasan", "Respon_Penjual"],
-            "Tipe": ["Tanggal", "Teks", "Teks", "Teks", "Angka", "Teks", "Teks", "Teks"],
-            "Keterangan": [
-                "Tanggal ulasan ditulis",
-                "Isian aspek kinerja produk (opsional)",
-                "Isian aspek fitur terbaik (opsional)",
-                "Isian aspek kesepadanan harga (opsional)",
-                "Jumlah pengguna yang menyukai ulasan; kosong = 0",
-                "Teks ulasan setelah dibersihkan",
-                "Ulasan dipecah menjadi token kata",
-                "Balasan penjual terhadap ulasan",
-            ],
-        }).set_index("Variabel"))
+    with st.expander("Kamus 8 variabel inti", icon=":material/menu_book:"):
+        rows = [("Waktu_Ulasan", "Tanggal", "Tanggal ulasan ditulis"),
+                ("Kinerja_Produk", "Teks", "Isian aspek kinerja produk (opsional)"),
+                ("Fitur_Terbaik", "Teks", "Isian aspek fitur terbaik (opsional)"),
+                ("Sepadan_Harga", "Teks", "Isian aspek kesepadanan harga (opsional)"),
+                ("Jumlah_Suka", "Angka", "Jumlah pengguna yang menyukai ulasan; kosong = 0"),
+                ("Ulasan_Clean", "Teks", "Teks ulasan setelah dibersihkan"),
+                ("Token_Ulasan", "Teks", "Ulasan dipecah menjadi token kata"),
+                ("Respon_Penjual", "Teks", "Balasan penjual terhadap ulasan")]
+        md('<div class="ud ud-tbl-wrap"><table class="ud-tbl"><thead><tr><th>Variabel</th><th>Tipe</th>'
+           '<th>Keterangan</th></tr></thead><tbody>' + "".join(
+               f'<tr><td class="mdl">{v}</td><td><span class="bdg">{t}</span></td><td>{k}</td></tr>' for v, t, k in rows)
+           + '</tbody></table></div>')
 
 
-# ============================================================================
+# =============================================================================
 # 02 · DATA & PREPROCESSING  (seluruh data)
-# ============================================================================
-def hal_02():
-    header("02", "Dari data mentah ke data siap analisis",
-           "Bagaimana hasil scraping dibersihkan, berapa yang tersisa, dan seberapa lengkap tiap variabel. "
-           "Halaman ini memakai seluruh data (tidak terpengaruh filter).", "Data & Preprocessing")
+# =============================================================================
+def hal_data():
+    judul("02", "Data & Preprocessing", "Dari data mentah ke data siap analisis",
+          "<b>Apa yang dianalisis:</b> bagaimana hasil scraping dibersihkan, berapa yang tersisa, dan seberapa "
+          "lengkap tiap variabel.")
     n, nt = len(df_all), int(df_all["Ada_Teks"].sum())
-    callout(f"<span class='hl'>1.000</span> baris mentah menjadi <span class='hl'>{fnum(n)}</span> baris bersih "
-            f"setelah <span class='hl'>{1000 - n}</span> duplikat dihapus; seluruh <span class='hl'>{nt}</span> "
-            "ulasan berteks tetap utuh.")
-    c = st.columns(4)
-    with c[0]: card("Baris data", f"1.000 → {fnum(n)}", "mentah → bersih")
-    with c[1]: card("Variabel", "20 → 8", "setelah seleksi variabel")
-    with c[2]: card("Duplikat dihapus", str(1000 - n), "seluruhnya ulasan tanpa teks", accent=True)
-    with c[3]: card("Ulasan berteks", str(nt), "tidak ada yang terhapus")
+    temuan(f"<span class='hl'>1.000</span> baris mentah menjadi <span class='hl'>{fnum(n)}</span> baris bersih "
+           f"setelah <span class='hl'>{1000 - n}</span> duplikat dihapus; seluruh <span class='hl'>{nt}</span> "
+           "ulasan berteks tetap utuh.")
+    kpis([
+        dict(label="Baris data", value=f'1.000<span class="arr">→</span>{fnum(n)}', note="mentah → bersih", ic="database", accent=True),
+        dict(label="Variabel", value='20<span class="arr">→</span>8', note="setelah seleksi variabel", ic="columns"),
+        dict(label="Duplikat dihapus", value=str(1000 - n), note="seluruhnya ulasan tanpa teks", ic="trash"),
+        dict(label="Ulasan berteks", value=str(nt), note="tidak ada yang terhapus", ic="text"),
+    ])
 
-    st.markdown("#### Alur pengolahan data")
-    st.caption("Dikerjakan di R dengan readxl, dplyr, stringr, dan lubridate")
-    langkah = [
-        ("01", "Scraping", "1.000 ulasan × 20 variabel dari Shopee"),
-        ("02", "Pisah aspek", "Label & nilai aspek menjadi 3 kolom: kinerja, fitur, harga"),
-        ("03", "Waktu & suka", "Tanggal diseragamkan; “5,7RB” jadi angka; “Membantu?” jadi kosong"),
-        ("04", "Bersihkan teks", "Hapus emoji, simbol, spasi berlebih; buat token kata"),
-        ("05", "Hapus duplikat", "70 baris ganda dibuang dengan distinct()"),
-        ("HASIL", "Data bersih", f"{n} baris × 8 variabel"),
-    ]
-    c = st.columns(6)
-    for col, (no, j, t) in zip(c, langkah):
-        bg = "#FCE4EC" if no == "HASIL" else "white"
-        with col:
-            st.markdown(f'<div class="card" style="background:{bg}"><div class="k">{no}</div><b>{j}</b>'
-                        f'<div class="d">{t}</div></div>', unsafe_allow_html=True)
-
-    st.markdown("#### Kelengkapan tiap variabel")
-    st.caption("Persentase baris kosong pada data bersih")
-    cols = ["Fitur_Terbaik", "Sepadan_Harga", "Jumlah_Suka", "Kinerja_Produk", "Ulasan_Clean", "Waktu_Ulasan"]
-    miss = (df_all[cols].isna().mean() * 100).sort_values()
-    fig = go.Figure(go.Bar(
-        x=miss.values, y=miss.index, orientation="h",
-        marker_color=[PINK if v > 50 else PINK_MUDA for v in miss.values],
-        text=[f"{fnum(v, 1)}%" for v in miss.values], textposition="outside",
-        hovertemplate="%{y}: %{x:.1f}% kosong<extra></extra>",
-    ))
-    fig.update_xaxes(range=[0, 110], ticksuffix="%")
-    st.plotly_chart(gaya(fig, 280, legend=False), width="stretch")
-
-    st.markdown("#### Seleksi variabel")
-    st.caption("Metode filtering · uji Chi-Square · kriteria p-value < 0,05")
-    a, b = st.columns(2)
-    with a:
-        st.markdown('<div class="card" style="background:#FCE4EC"><b style="color:#D81B60;font-size:1.3rem">8 dipertahankan</b>'
-                    '<div class="d">Waktu_Ulasan · Kinerja_Produk · Fitur_Terbaik · Sepadan_Harga · Jumlah_Suka · '
-                    'Ulasan_Clean · Token_Ulasan · Respon_Penjual</div></div>', unsafe_allow_html=True)
-    with b:
-        st.markdown('<div class="card" style="background:#F7F7F7"><b style="font-size:1.3rem">12 dihapus</b>'
-                    '<div class="d">URL & foto profil, username, label aspek 1–3, foto & video ulasan, durasi video'
-                    '</div></div>', unsafe_allow_html=True)
+    with card("alur", "Alur pengolahan data", "Dikerjakan di R dengan readxl, dplyr, stringr, dan lubridate"):
+        langkah = [("1", "Scraping", "1.000 ulasan × 20 variabel dari Shopee"),
+                   ("2", "Pisah aspek", "Label &amp; nilai aspek menjadi 3 kolom: kinerja, fitur, harga"),
+                   ("3", "Waktu &amp; suka", "Tanggal diseragamkan; “5,7RB” jadi angka; “Membantu?” jadi kosong"),
+                   ("4", "Bersihkan teks", "Hapus emoji, simbol, spasi berlebih; buat token kata"),
+                   ("5", "Hapus duplikat", "70 baris ganda dibuang dengan distinct()"),
+                   ("✓", "Data bersih", f"{n} baris × 8 variabel siap dianalisis")]
+        md('<div class="ud ud-pipe">' + "".join(
+            f'<div class="st{" res" if no == "✓" else ""}"><div class="no">{no}</div><div class="t">{t}</div>'
+            f'<div class="d">{d}</div></div>' for no, t, d in langkah) + '</div>')
     st.write("")
-    callout("Aspek fitur dan harga hampir selalu kosong, jadi analisis aspek lebih bertumpu pada aspek kinerja. "
-            "Kosong pada Jumlah_Suka berarti ulasan belum disukai siapa pun dan dibaca sebagai 0. Token_Ulasan "
-            "identik dengan Ulasan_Clean; Respon_Penjual tidak dimuat di dashboard.", "💡 APA ARTINYA")
+
+    a, b = st.columns([1.35, 1], gap="medium")
+    with a:
+        with card("lengkap", "Kelengkapan tiap variabel", "Persentase baris kosong pada data bersih",
+                  badge_txt="Sorotan: > 50% kosong"):
+            cols = ["Fitur_Terbaik", "Sepadan_Harga", "Jumlah_Suka", "Kinerja_Produk", "Ulasan_Clean", "Waktu_Ulasan"]
+            miss = (df_all[cols].isna().mean() * 100)
+            fig = go.Figure(go.Bar(
+                x=miss.values, y=miss.index, orientation="h", cliponaxis=False,
+                marker_color=[BRAND if v > 50 else SOFT for v in miss.values],
+                text=[f"{fnum(v, 1)}%" for v in miss.values], textposition="outside",
+                textfont=dict(color=INK, size=12), hovertemplate="%{y}: %{x:.1f}% kosong<extra></extra>"))
+            fig.update_xaxes(range=[0, 112], visible=False)
+            fig.update_yaxes(autorange="reversed", tickfont=dict(color=INK2, size=12))
+            show(style(fig, 290, hbar=True))
+    with b:
+        with card("seleksi", "Seleksi variabel", "Metode filtering · uji Chi-Square · kriteria p-value < 0,05"):
+            keep = ["Waktu_Ulasan", "Kinerja_Produk", "Fitur_Terbaik", "Sepadan_Harga", "Jumlah_Suka",
+                    "Ulasan_Clean", "Token_Ulasan", "Respon_Penjual"]
+            drop = ["URL & foto profil", "Username", "Label aspek 1–3", "Foto & video ulasan", "Durasi video"]
+            md(f'<div class="ud" style="padding:6px 0 4px"><div style="display:flex;align-items:baseline;gap:8px">'
+               f'<span class="ud-big" style="font-size:2rem">8</span><b style="color:#1F1F24">dipertahankan</b></div>'
+               f'<div class="ud-tags">{"".join(f"<span>{v}</span>" for v in keep)}</div>'
+               f'<div style="display:flex;align-items:baseline;gap:8px;margin-top:18px">'
+               f'<span class="ud-big" style="font-size:2rem;color:#80808C">12</span><b style="color:#1F1F24">dihapus</b></div>'
+               f'<div class="ud-tags gray">{"".join(f"<span>{esc(v)}</span>" for v in drop)}</div></div>')
+    insight("Aspek fitur dan harga hampir selalu kosong, jadi analisis aspek lebih bertumpu pada aspek kinerja. "
+            "Kosong pada <b>Jumlah_Suka</b> berarti ulasan belum disukai siapa pun dan dibaca sebagai 0. "
+            "<b>Token_Ulasan</b> identik dengan Ulasan_Clean; <b>Respon_Penjual</b> tidak dimuat di dashboard.")
 
 
-# ============================================================================
+# =============================================================================
 # 03 · OVERVIEW  (terfilter)
-# ============================================================================
+# =============================================================================
 def grafik_tren(d, mode, sorot=None):
     g = d.groupby("Bulan").agg(n=("Kategori", "size"),
                                det=("Kategori", lambda s: (s == "Detail").sum()),
@@ -361,325 +705,419 @@ def grafik_tren(d, mode, sorot=None):
     if sorot is not None:
         g.loc[[p for p in g.index if p.year != sorot]] = np.nan
     if mode == "Jumlah":
-        y, sfx, ht = g["n"], "", "%{x}<br><b>%{y:.0f} ulasan</b><extra></extra>"
+        y, sfx, ht = g["n"], "", "<b>%{x}</b><br>%{y:.0f} ulasan<extra></extra>"
     else:
         y = g["det"] / g["teks"].replace(0, np.nan) * 100
-        sfx, ht = "%", "%{x}<br><b>%{y:.1f}% Detail</b> dari ulasan berteks<extra></extra>"
+        sfx, ht = "%", "<b>%{x}</b><br>%{y:.1f}% Detail dari ulasan berteks<extra></extra>"
     x = bulan_label(g.index)
-    fig = go.Figure(go.Scatter(x=x, y=y, mode="lines+markers", line=dict(color=PINK, width=2.5),
-                               fill="tozeroy", fillcolor="rgba(216,27,96,.10)", hovertemplate=ht,
-                               connectgaps=False))
+    fig = go.Figure(go.Scatter(
+        x=x, y=y, mode="lines+markers", line=dict(color=BRAND, width=2.5, shape="linear"),
+        marker=dict(size=7, color=BRAND, line=dict(color="#FFFFFF", width=2)),
+        fill="tozeroy", fillcolor="rgba(216,27,96,.08)", hovertemplate=ht, connectgaps=False))
     if y.notna().any():
         i = int(np.nanargmax(y.values))
-        fig.add_annotation(x=x[i], y=y.iloc[i], text=f"{x[i]} · {fnum(y.iloc[i], 0 if mode == 'Jumlah' else 1)}{sfx}",
-                           showarrow=False, yshift=14)
+        val = fnum(y.iloc[i], 0 if mode == "Jumlah" else 1)
+        fig.add_scatter(x=[x[i]], y=[y.iloc[i]], mode="markers", hoverinfo="skip",
+                        marker=dict(size=14, color="#FFFFFF", line=dict(color=BRAND, width=3)))
+        fig.add_annotation(x=x[i], y=y.iloc[i], text=f"<b>Puncak · {x[i]}</b> · {val}{sfx}", showarrow=False,
+                           yshift=22, font=dict(color=INK, size=12), bgcolor="#FFFFFF", bordercolor=LINE,
+                           borderpad=5, borderwidth=1)
     fig.update_yaxes(ticksuffix=sfx, rangemode="tozero")
-    fig.update_xaxes(categoryorder="array", categoryarray=x, nticks=12)
-    return gaya(fig, 340, legend=False)
+    fig.update_xaxes(categoryorder="array", categoryarray=x, nticks=12, range=[-0.6, len(x) - 0.4])
+    return style(fig, 360, top=34)
 
 
-def hal_03():
-    header("03", "Siapa yang menulis ulasan, dan kapan?",
-           "Volume ulasan, proporsi pembeli yang menulis teks, dan pola waktu ulasan sesuai filter yang dipilih.",
-           "Overview")
-    kosong()
+def hal_overview():
+    judul("03", "Overview", "Siapa yang menulis ulasan, dan kapan?",
+          "<b>Apa yang dianalisis:</b> volume ulasan, proporsi pembeli yang menulis teks, dan pola waktu ulasan "
+          "sesuai filter yang dipilih.")
+    butuh_data()
     n, nt = len(df), int(df["Ada_Teks"].sum())
     per_bulan = df.groupby("Bulan").size()
-    puncak, npuncak = per_bulan.idxmax(), per_bulan.max()
-    callout(f"Dari <span class='hl'>{fnum(n)}</span> ulasan, <span class='hl'>{fnum(nt / n * 100, 1)}%</span> menulis "
-            f"teks. Bulan tersibuk adalah <span class='hl'>{BULAN[puncak.month - 1]} {puncak.year}</span> dengan "
-            f"<span class='hl'>{npuncak}</span> ulasan.")
+    puncak, npuncak = per_bulan.idxmax(), int(per_bulan.max())
+    temuan(f"Dari <span class='hl'>{fnum(n)}</span> ulasan, <span class='hl'>{fnum(nt / n * 100, 1)}%</span> "
+           f"menulis teks. Bulan tersibuk adalah <span class='hl'>{BULAN[puncak.month - 1]} {puncak.year}</span> "
+           f"dengan <span class='hl'>{npuncak}</span> ulasan.")
     asp = {nm: int(df[f"Isi_{nm}"].sum()) for nm in ASPEK.values()}
-    c = st.columns(4)
-    with c[0]: card("Total ulasan", fnum(n), "sesuai filter aktif", accent=True)
-    with c[1]: card("Menulis teks", fnum(nt / n * 100, 1), f"<b>{nt}</b> pembeli menulis ulasan", unit="%")
-    with c[2]: card("Median panjang", fnum(dft["Panjang"].median(), 1) if nt else "–", "pada ulasan berteks",
-                    unit=" karakter")
-    with c[3]: card("Isi aspek kinerja", str(asp["Kinerja"]), f"vs fitur <b>{asp['Fitur']}</b> dan harga <b>{asp['Harga']}</b>")
+    kpis([
+        dict(label="Total ulasan", value=fnum(n), note="sesuai filter aktif", ic="message", accent=True),
+        dict(label="Menulis teks", value=fnum(nt / n * 100, 1), unit="%", note=f"<b>{nt}</b> pembeli menulis ulasan", ic="text"),
+        dict(label="Median panjang", value=fnum(dft["Panjang"].median(), 1) if nt else "–", unit="karakter",
+             note="pada ulasan berteks", ic="ruler"),
+        dict(label="Isi aspek kinerja", value=str(asp["Kinerja"]), note=f"vs fitur <b>{asp['Fitur']}</b> dan harga <b>{asp['Harga']}</b>", ic="star"),
+    ])
 
-    st.write("")
-    with st.container(border=True):
-        a, b, c3 = st.columns([3, 1.4, 1.2])
-        a.markdown("#### Tren ulasan per bulan")
-        mode = b.segmented_control("Tampilan", ["Jumlah", "% Detail"], default="Jumlah",
-                                   label_visibility="collapsed") or "Jumlah"
-        putar = c3.button("▶ Putar per tahun", type="primary", width="stretch")
-        ket = st.empty()
-        slot = st.empty()
+    with card("tren"):
+        h1, h2, h3 = st.columns([2.2, 1.3, 1.1], vertical_alignment="center")
+        with h1:
+            ch("Tren ulasan per bulan", "Arahkan kursor ke titik untuk melihat detail per bulan")
+        mode = h2.segmented_control("Tampilan", ["Jumlah", "% Detail"], default="Jumlah", key="tren_mode",
+                                    label_visibility="collapsed") or "Jumlah"
+        putar = h3.button("Putar per tahun", icon=":material/play_arrow:", type="primary", width="stretch")
+        ket, slot = st.empty(), st.empty()
         if putar:
             for th in sorted(df["Tahun"].unique()):
-                ket.caption(f"Menampilkan **{th}**")
-                slot.plotly_chart(grafik_tren(df, mode, th), width="stretch", key=f"tren_{th}")
+                ket.markdown(f"<span class='bdg'><i style='background:{BRAND}'></i>Menampilkan {th}</span>",
+                             unsafe_allow_html=True)
+                slot.plotly_chart(grafik_tren(df, mode, th), width="stretch", config=PLOT_CFG, key=f"tren_{th}")
                 time.sleep(1.3)
-        ket.caption("Menampilkan **semua tahun** · arahkan kursor untuk detail")
-        slot.plotly_chart(grafik_tren(df, mode), width="stretch", key="tren_all")
+        ket.empty()
+        slot.plotly_chart(grafik_tren(df, mode), width="stretch", config=PLOT_CFG, key="tren_all")
+    st.write("")
 
-    with st.container(border=True):
-        st.markdown("#### Menulis teks vs hanya menilai")
-        st.caption("Ubah filter *Kategori ulasan* di sidebar untuk mempersempit seluruh dashboard")
-        fig = go.Figure(go.Pie(labels=["Menulis teks", "Tanpa teks"], values=[nt, n - nt], hole=.62,
-                               marker_colors=[PINK, ABU], sort=False, textinfo="none",
-                               hovertemplate="%{label}: %{value} (%{percent})<extra></extra>"))
-        fig.add_annotation(text=f"<b style='font-size:26px'>{fnum(nt / n * 100, 1)}%</b><br>menulis teks",
-                           showarrow=False)
-        st.plotly_chart(gaya(fig, 320), width="stretch")
+    a, b = st.columns([1.25, 1], gap="medium")
+    with a:
+        with card("komposisi", "Menulis teks vs hanya menilai", "Komposisi ulasan menurut kategori panjang"):
+            cnt = df["Kategori"].value_counts()
+            segs = "".join(f'<div style="width:{cnt.get(k, 0) / n * 100:.2f}%;background:{WARNA_KAT[k]}" '
+                           f'title="{k}: {cnt.get(k, 0)}"></div>' for k in URUTAN_KAT if cnt.get(k, 0))
+            leg = "".join(f'<div class="r"><i style="background:{WARNA_KAT[k]}"></i><span>{k}</span>'
+                          f'<span class="n">{cnt.get(k, 0)}</span><span class="p">{fnum(cnt.get(k, 0) / n * 100, 1)}%</span></div>'
+                          for k in URUTAN_KAT)
+            md(f'<div class="ud" style="padding:8px 0 10px"><div class="ud-big">{fnum(nt / n * 100, 1)}%'
+               f'<small>menulis teks</small></div><div class="ud-split">{segs}</div><div class="ud-leg">{leg}</div>'
+               f'<div style="font-size:.78rem;color:#80808C;margin-top:12px">Detail = berteks ≥ {ss.ambang} karakter · '
+               f'Singkat = berteks &lt; {ss.ambang} karakter</div></div>')
+    with b:
+        with card("top_bulan", "5 bulan tersibuk", "Jumlah ulasan per bulan, sesuai filter"):
+            top5 = per_bulan.sort_values(ascending=False).head(5)
+            md('<div class="ud ud-rank" style="padding:6px 0 10px">' + "".join(
+                f'<div class="r"><span>{BULAN[p.month - 1]} {p.year}</span><div class="bar"><div style="width:{v / top5.max() * 100:.1f}%"></div></div>'
+                f'<span class="n">{v}</span></div>' for p, v in top5.items()) + '</div>')
+    insight("Sebagian besar pembeli mau menulis ulasan, jadi teks ulasan cukup kaya untuk dianalisis. Lonjakan "
+            "ulasan pada bulan tertentu kemungkinan terkait periode promo atau penjualan besar, bukan perubahan "
+            "produk. Aspek kinerja jauh lebih sering diisi daripada fitur dan harga.")
 
-    callout("Sebagian besar pembeli mau menulis ulasan, jadi teks ulasan cukup kaya untuk dianalisis. Lonjakan ulasan "
-            "pada bulan tertentu kemungkinan terkait periode promo atau penjualan besar, bukan perubahan produk. "
-            "Aspek kinerja jauh lebih sering diisi daripada fitur dan harga.", "💡 APA ARTINYA")
 
-
-# ============================================================================
+# =============================================================================
 # 04 · WAKTU & PANJANG  (terfilter)
-# ============================================================================
-def tabel_ulasan(d, maks=40):
-    rows = "".join(
-        f"<tr><td style='white-space:nowrap'>{tgl(r.Waktu_Ulasan)}</td><td>{r.Ulasan_Clean}</td>"
-        f"<td>{badge(r.Kategori)}</td><td style='text-align:right'>{int(r.Panjang)}</td>"
-        f"<td style='text-align:right'>{fnum(r.Suka)}</td></tr>"
-        for r in d.head(maks).itertuples()
-    )
-    st.markdown(f"<table class='rev'><tr><th>TANGGAL</th><th>ISI ULASAN</th><th>KATEGORI</th>"
-                f"<th style='text-align:right'>PANJANG</th><th style='text-align:right'>SUKA</th></tr>{rows}</table>",
-                unsafe_allow_html=True)
+# =============================================================================
+def tabel_ulasan(d, kata=None):
+    rows = ""
+    for r in d.itertuples():
+        teks = esc(r.Ulasan_Clean)
+        if kata:
+            for k in kata:
+                teks = re.sub(rf"({re.escape(k)})", r"<mark>\1</mark>", teks)
+        rows += (f"<tr><td class='dt'>{tgl(r.Waktu_Ulasan)}</td><td style='min-width:320px'>{teks}</td>"
+                 f"<td>{badge(r.Kategori)}</td><td class='num'>{int(r.Panjang)}</td><td class='num'><b>{fnum(r.Suka)}</b></td></tr>")
+    md(f"<div class='ud ud-tbl-wrap'><table class='ud-tbl'><thead><tr><th>Tanggal</th><th>Isi ulasan</th>"
+       f"<th>Kategori</th><th class='num'>Panjang</th><th class='num'>Suka</th></tr></thead><tbody>{rows}</tbody></table></div>")
 
 
-def hal_04():
-    header("04", "Apakah ulasan makin singkat, dan apakah yang panjang lebih disukai?",
-           "Komposisi ulasan Detail, Singkat, dan Tanpa Teks dari waktu ke waktu, serta hubungan panjang ulasan "
-           "dengan jumlah suka.", "Waktu & Panjang")
+def _set_ambang():
+    ss.ambang = ss._ambang
 
-    with st.container(border=True):
-        a, b = st.columns([2, 1])
+
+def _klik_tahun():
+    pts = sel_points("komp_tahun")
+    if pts:
+        try:
+            ss.f_tahun = [int(pts[0]["y"])]
+        except (KeyError, ValueError, TypeError):
+            pass
+
+
+def stacked_h(ct, key=None, h=240, on_select=None):
+    fig = go.Figure()
+    for k in URUTAN_KAT:
+        if k in ct:
+            fig.add_bar(y=ct.index.astype(str), x=ct[k], name=k, orientation="h", marker_color=WARNA_KAT[k],
+                        marker_line=dict(color="#FFFFFF", width=2),
+                        text=[f"{v:.0f}%" if v >= 7 else "" for v in ct[k]], textposition="inside",
+                        insidetextanchor="middle",
+                        textfont=dict(color=INK if k == "Tanpa teks" else "#FFFFFF", size=12),
+                        hovertemplate="<b>%{y}</b> · " + k + ": %{x:.1f}%<extra></extra>")
+    fig.update_layout(barmode="stack", barcornerradius=0, bargap=.35)
+    fig.update_yaxes(autorange="reversed", tickfont=dict(color=INK2, size=12))
+    fig.update_xaxes(range=[0, 100], visible=False)
+    style(fig, h, legend=True, hbar=True)
+    fig.update_layout(barcornerradius=0)
+    if on_select:
+        return show(fig, key=key, on_select=on_select, selection_mode="points")
+    return show(fig, key=key)
+
+
+def hal_waktu():
+    judul("04", "Waktu & Panjang", "Apakah ulasan makin singkat, dan apakah yang panjang lebih disukai?",
+          "<b>Apa yang dianalisis:</b> komposisi ulasan Detail, Singkat, dan Tanpa teks dari waktu ke waktu, "
+          "serta hubungan panjang ulasan dengan jumlah suka.")
+
+    with card("ambang"):
+        a, b = st.columns([1.5, 1], gap="large", vertical_alignment="center")
         with a:
-            st.markdown("#### Ambang ulasan Detail")
-            st.caption(f"Ulasan berteks dengan panjang ≥ ambang disebut Detail, sisanya Singkat. Laporan R memakai "
-                       f"median data, yaitu **{int(MEDIAN)}** karakter. Geser untuk menguji seberapa sensitif hasilnya.")
-
-            def _set():
-                st.session_state.ambang = st.session_state._ambang
-            st.slider("Ambang (karakter)", 20, 300, st.session_state.ambang, key="_ambang", on_change=_set)
-        kosong()
-        with b:
+            ch("Ambang ulasan Detail", f"Ulasan berteks dengan panjang ≥ ambang disebut <b>Detail</b>, sisanya "
+               f"<b>Singkat</b>. Laporan R memakai median data, yaitu <b>{int(MEDIAN)} karakter</b>. Geser untuk "
+               "menguji seberapa sensitif hasilnya.")
+            if "_ambang" not in ss:
+                ss._ambang = ss.ambang
+            st.slider("Ambang (karakter)", 20, 300, key="_ambang", on_change=_set_ambang, format="%d karakter")
+        if df.empty:
+            nd = ns = 0
+        else:
             nd, ns = int((dft["Kategori"] == "Detail").sum()), int((dft["Kategori"] == "Singkat").sum())
-            card("Ulasan Detail", str(nd), "", accent=True)
-            st.write("")
-            card("Ulasan Singkat", str(ns), "")
+        with b:
+            tot = max(nd + ns, 1)
+            md(f'<div class="ud" style="padding:6px 0"><div style="display:grid;grid-template-columns:1fr 1fr;gap:14px">'
+               f'<div><div style="font-size:.8rem;color:#80808C;font-weight:600">Ulasan Detail</div>'
+               f'<div class="ud-big" style="font-size:2.1rem;color:{C_DETAIL}">{nd}</div></div>'
+               f'<div><div style="font-size:.8rem;color:#80808C;font-weight:600">Ulasan Singkat</div>'
+               f'<div class="ud-big" style="font-size:2.1rem;color:{INK}">{ns}</div></div></div>'
+               f'<div class="ud-split" style="margin:12px 0 4px"><div style="width:{nd / tot * 100:.1f}%;background:{C_DETAIL}"></div>'
+               f'<div style="width:{ns / tot * 100:.1f}%;background:{C_SINGKAT}"></div></div>'
+               f'<div style="font-size:.76rem;color:#80808C">{fnum(nd / tot * 100, 1)}% Detail · {fnum(ns / tot * 100, 1)}% Singkat</div></div>')
+    butuh_data()
 
     pdet = nd / max(nd + ns, 1) * 100
     m = dft[dft["Jumlah_Suka"].notna()]
     rho = spearmanr(m["Panjang"], m["Jumlah_Suka"]).statistic if len(m) > 2 else np.nan
     kuat = ("lemah" if abs(rho) < .3 else "sedang" if abs(rho) < .5 else "kuat") if not np.isnan(rho) else "–"
     arah = "positif" if rho > 0 else "negatif"
-    callout(f"Pada ambang <span class='hl'>{st.session_state.ambang}</span> karakter, <span class='hl'>{fnum(pdet, 1)}%"
-            f"</span> ulasan berteks tergolong Detail. Panjang ulasan dan jumlah suka berkorelasi "
-            f"<span class='hl'>{arah} {kuat}</span> (ρ = <span class='hl'>{fnum(rho, 2)}</span>).")
+    temuan(f"Pada ambang <span class='hl'>{ss.ambang}</span> karakter, <span class='hl'>{fnum(pdet, 1)}%</span> "
+           f"ulasan berteks tergolong Detail. Panjang ulasan dan jumlah suka berkorelasi "
+           f"<span class='hl'>{arah} {kuat}</span> (ρ = <span class='hl'>{fnum(rho, 2)}</span>).")
 
-    with st.container(border=True):
-        st.markdown("#### Ulasan per bulan menurut kategori")
-        st.caption("Kolom bertumpuk · arahkan kursor untuk detail")
+    with card("bulanan", "Ulasan per bulan menurut kategori", "Kolom bertumpuk · arahkan kursor untuk detail"):
         ct = pd.crosstab(df["Bulan"], df["Kategori"]).reindex(ALL_MONTHS, fill_value=0)
         x = bulan_label(ct.index)
         fig = go.Figure()
         for k in URUTAN_KAT:
             if k in ct:
-                fig.add_bar(x=x, y=ct[k], name=k, marker_color=WARNA_KAT[k],
-                            hovertemplate="%{x} · " + k + ": %{y}<extra></extra>")
-        fig.update_layout(barmode="stack")
-        fig.update_xaxes(categoryorder="array", categoryarray=x, nticks=12)
-        st.plotly_chart(gaya(fig, 360), width="stretch")
+                fig.add_bar(x=x, y=ct[k], name=k, marker_color=WARNA_KAT[k], marker_line=dict(color="#FFFFFF", width=1),
+                            hovertemplate="<b>%{x}</b> · " + k + ": %{y}<extra></extra>")
+        fig.update_layout(barmode="stack", bargap=.25)
+        fig.update_xaxes(categoryorder="array", categoryarray=x, nticks=12, range=[-0.7, len(x) - 0.3])
+        show(style(fig, 360, legend=True))
+    st.write("")
 
-    with st.container(border=True):
-        st.markdown("#### Komposisi per tahun")
+    with card("per_tahun", "Komposisi per tahun", "Klik batang sebuah tahun untuk memfilter seluruh dashboard ke tahun itu",
+              badge_txt="Interaktif"):
         ct = pd.crosstab(df["Tahun"], df["Kategori"], normalize="index") * 100
-        fig = go.Figure()
-        for k in URUTAN_KAT:
-            if k in ct:
-                fig.add_bar(y=ct.index.astype(str), x=ct[k], name=k, orientation="h", marker_color=WARNA_KAT[k],
-                            text=[f"{v:.0f}%" if k == "Detail" else "" for v in ct[k]], textposition="inside",
-                            hovertemplate="%{y} · " + k + ": %{x:.1f}%<extra></extra>")
-        fig.update_layout(barmode="stack")
-        fig.update_yaxes(autorange="reversed")
-        fig.update_xaxes(ticksuffix="%", range=[0, 100])
-        st.plotly_chart(gaya(fig, 260), width="stretch")
+        stacked_h(ct, key="komp_tahun", h=60 + 48 * len(ct), on_select=_klik_tahun)
+    st.write("")
 
-    with st.container(border=True):
-        st.markdown("#### Panjang ulasan vs jumlah suka")
-        st.caption("Skala log · hanya ulasan berteks yang mendapat suka · **klik titik** untuk membaca ulasan")
-        fig = go.Figure()
-        for k in ["Singkat", "Detail"]:
-            s = m[m["Kategori"] == k]
-            fig.add_scatter(x=s["Panjang"], y=s["Jumlah_Suka"], mode="markers", name=k,
-                            marker=dict(color=WARNA_KAT[k], size=9, opacity=.8),
-                            customdata=s.index, hovertemplate="%{x} karakter · %{y} suka<extra></extra>")
-        fig.update_yaxes(type="log", title="jumlah suka", tickvals=[1, 10, 100, 1000, 10000],
-                         ticktext=["1", "10", "100", "1.000", "10.000"])
-        fig.update_xaxes(title="panjang ulasan (karakter)")
-        ev = st.plotly_chart(gaya(fig, 400), width="stretch", on_select="rerun",
-                             selection_mode="points", key="scatter_suka")
-        pts = (ev or {}).get("selection", {}).get("points", []) if ev else []
-        if pts:
-            r = df_all.loc[pts[0]["customdata"]]
-            st.markdown(f'<div class="quote">“{r.Ulasan_Clean}”<br><br>{badge(r.Kategori)} '
-                        f'<span style="color:#888">{tgl(r.Waktu_Ulasan)} · {fnum(r.Suka)} suka · '
-                        f'{int(r.Panjang)} karakter</span></div>', unsafe_allow_html=True)
-        else:
-            st.info("Klik sebuah titik untuk membaca ulasan aslinya.")
+    a, b = st.columns([1.75, 1], gap="medium")
+    with a:
+        with card("sebar", "Panjang ulasan vs jumlah suka",
+                  "Skala log · hanya ulasan berteks yang mendapat suka · <b>klik titik</b> untuk membaca ulasannya"):
+            fig = go.Figure()
+            for k in ["Singkat", "Detail"]:
+                s = m[m["Kategori"] == k]
+                fig.add_scatter(x=s["Panjang"], y=s["Jumlah_Suka"], mode="markers", name=k,
+                                marker=dict(color=WARNA_KAT[k], size=9, opacity=.85, line=dict(color="#FFFFFF", width=1.5)),
+                                customdata=s.index,
+                                hovertemplate="%{x} karakter · %{y:,.0f} suka<br><i>klik untuk membaca</i><extra>" + k + "</extra>")
+            if ss.ambang <= 720:
+                fig.add_vline(x=ss.ambang, line=dict(color=INK, width=1, dash="dot"))
+                fig.add_annotation(x=ss.ambang, y=1, yref="paper", text=f"ambang {ss.ambang}", showarrow=False,
+                                   xanchor="left", xshift=4, font=dict(size=11, color=MUTED))
+            fig.update_yaxes(type="log", title="jumlah suka", tickvals=[1, 10, 100, 1000, 10000],
+                             ticktext=["1", "10", "100", "1.000", "10.000"])
+            fig.update_xaxes(title="panjang ulasan (karakter)")
+            fig.update_layout(hovermode="closest")
+            ev = show(style(fig, 420, legend=True), key="scatter_suka", on_select="rerun", selection_mode="points")
+    with b:
+        with card("baca", "Ulasan terpilih", "Klik titik pada grafik di samping"):
+            pts = (ev or {}).get("selection", {}).get("points", []) if ev else []
+            if pts and "customdata" in pts[0]:
+                cd = pts[0]["customdata"]
+                cd = cd[0] if isinstance(cd, (list, tuple)) else cd
+                md(quote(df_all.loc[int(cd)]))
+            else:
+                md(kosong_box("Belum ada titik yang dipilih.<br>Klik salah satu titik untuk membaca ulasan aslinya."))
+            md(f'<div class="ud" style="margin:16px 0 6px;padding-top:14px;border-top:1px solid #ECECF0">'
+               f'<div style="font-size:.8rem;color:#80808C;font-weight:600">Korelasi Spearman</div>'
+               f'<div class="ud-big" style="font-size:2.2rem">ρ = {fnum(rho, 2)}</div>'
+               f'<div style="font-size:.8rem;color:#80808C;margin-top:4px">{arah} {kuat} · n = <b style="color:#4A4A55">{len(m)}</b> ulasan</div></div>')
 
-    callout(f"<b>Korelasi Spearman ρ = <span class='hl'>{fnum(rho, 2)}</span> (n = <span class='hl'>{len(m)}</span>).</b>"
-            "<br>Ulasan yang lebih panjang cenderung mendapat lebih banyak suka. Namun ulasan dengan suka tertinggi "
-            "kebanyakan berasal dari awal rilis, sehingga lama tayang ikut berperan. Korelasi ini bukan sebab-akibat.",
-            "💡 APA ARTINYA")
+    insight("Ulasan yang lebih panjang cenderung mendapat lebih banyak suka. Namun ulasan dengan suka tertinggi "
+            "kebanyakan berasal dari awal rilis, sehingga lama tayang ikut berperan. <b>Korelasi ini bukan "
+            "sebab-akibat.</b>", title=f"Korelasi Spearman ρ = {fnum(rho, 2)} (n = {len(m)})")
 
-    with st.container(border=True):
-        st.markdown("#### Ulasan paling banyak disukai")
-        st.caption("Perhatikan tanggalnya: sebagian besar dari masa awal rilis")
-        tabel_ulasan(dft.sort_values("Suka", ascending=False), 8)
+    with card("top_suka", "Ulasan paling banyak disukai", "Perhatikan tanggalnya: sebagian besar dari masa awal rilis",
+              badge_txt="Top 8"):
+        tabel_ulasan(dft.sort_values("Suka", ascending=False).head(8))
 
 
-# ============================================================================
+# =============================================================================
 # 05 · ISI ULASAN  (terfilter)
-# ============================================================================
+# =============================================================================
+PRESET = ["ibox", "original", "aman", "cepat", "garansi", "lecet", "segel", "mulus"]
+
+
 def hitung_kata(series_kata):
     return Counter(w for ws in series_kata for w in ws if w not in STOPWORDS and len(w) > 1)
 
 
-@st.cache_data
-def awan_kata(freq_items):
-    from wordcloud import WordCloud
+def awan_html(freq, kata_on, n=60):
+    items = freq.most_common(n)
+    if not items:
+        return ""
+    mx, mn = np.sqrt(items[0][1]), np.sqrt(items[-1][1])
+    order = np.random.default_rng(7).permutation(len(items))
+    spans = []
+    for i in order:
+        w, c = items[i]
+        t = (np.sqrt(c) - mn) / (mx - mn + 1e-9)
+        size = .82 + t * 2.5
+        color = C_DETAIL if i < 3 else (BRAND if i < 15 else "#E77BA5")
+        weight = 800 if i < 15 else 600
+        cls = ' class="on"' if w == kata_on else ""
+        spans.append(f'<span{cls} title="{esc(w)}: {c} kali" style="font-size:{size:.2f}rem;color:{color};'
+                     f'font-weight:{weight}">{esc(w)}</span>')
+    return f'<div class="ud ud-cloud">{"".join(spans)}</div>'
 
-    def warna(word, font_size, **kw):
-        return PINK if font_size > 55 else ("#E5739F" if font_size > 30 else "#F2A7C3")
 
-    wc = WordCloud(width=1000, height=420, background_color="white", max_words=70, prefer_horizontal=1.0,
-                   color_func=warna, random_state=7, margin=6).generate_from_frequencies(dict(freq_items))
-    return wc.to_array()
+def _pilih_pill():
+    v = ss.get("pill_kata")
+    if v:
+        ss.kata_lacak = v
+        ss.input_kata = ""
 
 
-def hal_05():
-    header("05", "Apa yang paling sering dibicarakan pembeli?",
-           "Frekuensi kata setelah stopwords dibuang, tren kata tertentu, dan aspek penilaian yang diisi pembeli.",
-           "Isi Ulasan")
-    kosong()
+def _ketik_kata():
+    v = (ss.get("input_kata") or "").strip().lower()
+    if v:
+        ss.kata_lacak = v
+        ss.pill_kata = v if v in PRESET else None
+
+
+def _klik_kata():
+    pts = sel_points("bar_kata")
+    if pts and pts[0].get("y"):
+        w = str(pts[0]["y"])
+        ss.kata_lacak = w
+        ss.pill_kata = w if w in PRESET else None
+        ss.input_kata = ""
+
+
+def hal_isi():
+    judul("05", "Isi Ulasan", "Apa yang paling sering dibicarakan pembeli?",
+          "<b>Apa yang dianalisis:</b> frekuensi kata setelah stopwords dibuang, tren kata tertentu, dan aspek "
+          "penilaian yang diisi pembeli.")
+    butuh_data()
     if dft.empty:
-        st.warning("Filter saat ini tidak menyisakan ulasan berteks.")
+        md(kosong_box("Filter saat ini tidak menyisakan ulasan berteks.<br>Tambahkan kategori Detail atau Singkat.", "filter"))
+        nav_bawah()
         st.stop()
+    if "kata_lacak" not in ss:
+        ss.kata_lacak = "lecet"
+    if "pill_kata" not in ss:
+        ss.pill_kata = ss.kata_lacak if ss.kata_lacak in PRESET else None
+    if "input_kata" not in ss:
+        ss.input_kata = ""
+    kata = ss.kata_lacak
+
     freq = hitung_kata(dft["Kata"])
     top = freq.most_common(15)
-    callout(f"Kata yang paling sering muncul adalah “<span class='hl'>{top[0][0]}</span>” "
-            f"(<span class='hl'>{top[0][1]}</span> kali). Pembeli lebih menyoroti pengiriman, kondisi barang, "
-            "dan keaslian daripada fitur teknis.")
+    temuan(f"Kata yang paling sering muncul adalah “<span class='hl'>{top[0][0]}</span>” "
+           f"(<span class='hl'>{top[0][1]}</span> kali). Pembeli lebih menyoroti pengiriman, kondisi barang, "
+           "dan keaslian daripada fitur teknis.")
 
-    with st.container(border=True):
-        st.markdown("#### Awan kata ulasan")
-        st.caption("Ukuran = frekuensi")
-        try:
-            st.image(awan_kata(tuple(freq.most_common(70))), width="stretch")
-        except ImportError:
-            st.info("Paket `wordcloud` belum terpasang; tambahkan `wordcloud` ke requirements.txt.")
+    a, b = st.columns([1.35, 1], gap="medium")
+    with a:
+        with card("awan", "Awan kata ulasan", "Ukuran = frekuensi · arahkan kursor untuk melihat jumlahnya"):
+            md(awan_html(freq, kata))
+    with b:
+        with card("top15", "15 kata teratas", "Klik batang untuk melacak tren kata itu", badge_txt="Interaktif"):
+            w, v = zip(*top)
+            warna = [BRAND if (kata not in w or x == kata) else SOFT for x in w]
+            fig = go.Figure(go.Bar(x=v, y=w, orientation="h", text=v, textposition="outside", cliponaxis=False,
+                                   textfont=dict(color=INK, size=11), marker_color=warna,
+                                   hovertemplate="<b>%{y}</b>: %{x} kali<br><i>klik untuk melacak</i><extra></extra>"))
+            fig.update_yaxes(autorange="reversed", tickfont=dict(color=INK2, size=12))
+            fig.update_xaxes(range=[0, max(v) * 1.15], visible=False)
+            style(fig, 390, hbar=True)
+            fig.update_layout(bargap=.22)
+            show(fig, key="bar_kata", on_select=_klik_kata, selection_mode="points")
 
-    with st.container(border=True):
-        st.markdown("#### 15 kata teratas")
-        st.caption("Setelah stopwords dibuang")
-        w, v = zip(*top)
-        fig = go.Figure(go.Bar(x=v, y=w, orientation="h", text=v, textposition="outside",
-                               marker_color=[PINK if i < 3 else PINK_MUDA for i in range(len(w))],
-                               hovertemplate="%{y}: %{x} kali<extra></extra>"))
-        fig.update_yaxes(autorange="reversed")
-        st.plotly_chart(gaya(fig, 430, legend=False), width="stretch")
-
-    with st.container(border=True):
-        a, b = st.columns([2, 1])
-        a.markdown("#### Pelacak kata")
-        a.caption("Persentase ulasan berteks yang memuat kata tersebut, per bulan")
-        preset = ["ibox", "original", "aman", "cepat", "garansi", "lecet", "segel", "mulus"]
-        pilih = st.pills("Kata cepat", preset, default="lecet", label_visibility="collapsed")
-        ketik = b.text_input("KATA", value="", placeholder="ketik kata lain…")
-        kata = (ketik.strip().lower() or pilih or "aman")
-        ada = dft["Kata"].apply(lambda ws: kata in ws)
-        g = dft.assign(ada=ada).groupby("Bulan")["ada"].mean().reindex(ALL_MONTHS) * 100
-        x = bulan_label(g.index)
-        fig = go.Figure(go.Scatter(x=x, y=g.fillna(0), mode="lines+markers", line=dict(color=PINK, width=2.5),
-                                   hovertemplate="%{x}: %{y:.1f}%<extra></extra>"))
-        fig.update_yaxes(ticksuffix="%", rangemode="tozero")
-        fig.update_xaxes(categoryorder="array", categoryarray=x, nticks=12)
-        st.plotly_chart(gaya(fig, 300, legend=False), width="stretch")
-
-    k = int(ada.sum())
-    callout(f"<b>“<span class='hl'>{kata}</span>” muncul di <span class='hl'>{k}</span> dari {len(dft)} ulasan berteks "
-            f"(<span class='hl'>{fnum(k / len(dft) * 100, 1)}%</span>).</b><br>Gunakan pelacak untuk melihat apakah "
-            "topik tertentu, misalnya keaslian (“ibox”, “original”) atau kondisi barang (“lecet”, “mulus”), makin "
-            "sering atau makin jarang dibahas.", "🔍 KATA YANG DILACAK")
-    if k:
-        c1, c2 = st.columns([4, 1])
-        c1.markdown("**Contoh ulasan**")
-        if c2.button("🔀 Acak", width="stretch") or st.session_state.get("_kata") != kata:
-            st.session_state._kata = kata
-            st.session_state._contoh = int(np.random.choice(dft[ada].index))
-        idx = st.session_state._contoh if st.session_state._contoh in dft[ada].index else dft[ada].index[0]
-        r = df_all.loc[idx]
-        teks = r.Ulasan_Clean.replace(kata, f"<span class='hl'>{kata}</span>")
-        st.markdown(f'<div class="quote">“{teks}”<br><br>{badge(r.Kategori)} <span style="color:#888">'
-                    f'{tgl(r.Waktu_Ulasan)} · {fnum(r.Suka)} suka · {int(r.Panjang)} karakter</span></div>',
-                    unsafe_allow_html=True)
     st.write("")
+    with card("lacak"):
+        h1, h2 = st.columns([1.6, 1], vertical_alignment="bottom")
+        with h1:
+            ch("Pelacak kata", "Persentase ulasan berteks yang memuat kata tersebut, per bulan")
+            st.pills("Kata cepat", PRESET, key="pill_kata", on_change=_pilih_pill, label_visibility="collapsed")
+        h2.text_input("Kata lain", key="input_kata", on_change=_ketik_kata, placeholder="ketik kata lalu Enter…",
+                      icon=":material/search:")
+        ada = dft["Kata"].apply(lambda ws: kata in ws)
+        k = int(ada.sum())
+        c1, c2 = st.columns([1.75, 1], gap="large")
+        with c1:
+            g = dft.assign(ada=ada).groupby("Bulan")["ada"].mean().reindex(ALL_MONTHS) * 100
+            x = bulan_label(g.index)
+            fig = go.Figure(go.Scatter(x=x, y=g.fillna(0), mode="lines+markers", line=dict(color=BRAND, width=2.5),
+                                       marker=dict(size=6, color=BRAND, line=dict(color="#FFFFFF", width=1.5)),
+                                       fill="tozeroy", fillcolor="rgba(216,27,96,.07)",
+                                       hovertemplate="<b>%{x}</b><br>%{y:.1f}% ulasan memuat “" + esc(kata) + "”<extra></extra>"))
+            fig.update_yaxes(ticksuffix="%", rangemode="tozero")
+            fig.update_xaxes(categoryorder="array", categoryarray=x, nticks=10, range=[-0.6, len(x) - 0.4])
+            show(style(fig, 300))
+        with c2:
+            md(f'<div class="ud" style="padding:4px 0 10px"><div style="font-size:.8rem;color:#80808C;font-weight:600">'
+               f'Kata yang dilacak</div><div style="font-size:1.35rem;font-weight:800;color:#1F1F24;margin:2px 0 8px">“{esc(kata)}”</div>'
+               f'<div class="ud-big">{fnum(k / len(dft) * 100, 1)}%</div>'
+               f'<div style="font-size:.82rem;color:#80808C;margin-top:6px">muncul di <b style="color:#1F1F24">{k}</b> '
+               f'dari {len(dft)} ulasan berteks</div></div>')
+            if k:
+                if st.button("Contoh ulasan lain", icon=":material/shuffle:", width="stretch") or ss.get("_kata") != kata \
+                        or ss.get("_contoh") not in dft[ada].index:
+                    ss._kata = kata
+                    ss._contoh = int(np.random.choice(dft[ada].index))
+                md(quote(df_all.loc[ss._contoh], kata))
+            else:
+                md(kosong_box("Kata ini tidak muncul pada ulasan yang terfilter.", "search"))
+    insight("Gunakan pelacak untuk melihat apakah topik tertentu, misalnya keaslian (“ibox”, “original”) atau "
+            "kondisi barang (“lecet”, “mulus”), makin sering atau makin jarang dibahas.",
+            label="Kata yang dilacak", ic="search",
+            title=f"“{esc(kata)}” muncul di {k} dari {len(dft)} ulasan berteks ({fnum(k / len(dft) * 100, 1)}%).")
 
-    with st.container(border=True):
-        st.markdown("#### Aspek yang diisi")
-        st.caption("Jumlah ulasan yang mengisi tiap aspek")
-        asp = pd.Series({nm: df[f"Isi_{nm}"].sum() for nm in ASPEK.values()}).sort_values(ascending=False)
-        fig = go.Figure(go.Bar(x=asp.values, y=asp.index, orientation="h",
-                               marker_color=[PINK] + [PINK_MUDA] * 2,
-                               text=[f"{v} ({fnum(v / len(df) * 100, 1)}%)" for v in asp.values],
-                               textposition="outside"))
-        fig.update_yaxes(autorange="reversed")
-        fig.update_xaxes(range=[0, asp.max() * 1.25])
-        st.plotly_chart(gaya(fig, 220, legend=False), width="stretch")
-
-    with st.container(border=True):
-        st.markdown("#### Kategori menurut jumlah aspek")
-        st.caption("Komposisi 100%")
-        grp = df["Jumlah_Aspek"].map({0: "0 aspek", 1: "1 aspek"}).fillna("2–3 aspek")
-        ct = pd.crosstab(grp, df["Kategori"], normalize="index") * 100
-        fig = go.Figure()
-        for kk in URUTAN_KAT:
-            if kk in ct:
-                fig.add_bar(y=ct.index, x=ct[kk], name=kk, orientation="h", marker_color=WARNA_KAT[kk],
-                            text=[f"{v:.0f}%" if kk == "Detail" else "" for v in ct[kk]], textposition="inside",
-                            hovertemplate="%{y} · " + kk + ": %{x:.1f}%<extra></extra>")
-        fig.update_layout(barmode="stack")
-        fig.update_yaxes(autorange="reversed")
-        fig.update_xaxes(ticksuffix="%", range=[0, 100])
-        st.plotly_chart(gaya(fig, 240), width="stretch")
+    a, b = st.columns(2, gap="medium")
+    with a:
+        with card("aspek", "Aspek yang diisi", "Jumlah ulasan yang mengisi tiap aspek"):
+            asp = pd.Series({nm: int(df[f"Isi_{nm}"].sum()) for nm in ASPEK.values()}).sort_values(ascending=False)
+            fig = go.Figure(go.Bar(x=asp.values, y=asp.index, orientation="h", cliponaxis=False,
+                                   marker_color=BRAND, textfont=dict(color=INK, size=12),
+                                   text=[f"<b>{v}</b>  ({fnum(v / len(df) * 100, 1)}%)" for v in asp.values],
+                                   textposition="outside", hovertemplate="%{y}: %{x} ulasan<extra></extra>"))
+            fig.update_yaxes(autorange="reversed", tickfont=dict(color=INK2, size=12))
+            fig.update_xaxes(range=[0, max(asp.max(), 1) * 1.35], visible=False)
+            show(style(fig, 230, hbar=True))
+    with b:
+        with card("per_aspek", "Kategori menurut jumlah aspek", "Komposisi 100% per kelompok pengisi aspek"):
+            grp = df["Jumlah_Aspek"].map({0: "0 aspek", 1: "1 aspek"}).fillna("2–3 aspek")
+            ct = pd.crosstab(grp, df["Kategori"], normalize="index") * 100
+            stacked_h(ct, key="komp_aspek", h=230)
 
     isi = df["Jumlah_Aspek"] > 0
+
     def _p(mask, num):
         return (num[mask].mean() * 100) if mask.any() else np.nan
-    v = [
-        _p(isi, df["Ada_Teks"]),
-        _p(isi & df["Ada_Teks"], df["Kategori"] == "Detail"),
-        _p(~isi, df["Ada_Teks"]),
-        _p(~isi & df["Ada_Teks"], df["Kategori"] == "Detail"),
-    ]
-    with st.container(border=True):
-        st.markdown("#### Pengisi aspek vs bukan")
-        st.caption("% menulis teks dan % Detail (dari yang berteks)")
-        lbl = ["Mengisi ≥1 aspek · menulis teks", "Mengisi ≥1 aspek · Detail (dari berteks)",
-               "Tidak mengisi aspek · menulis teks", "Tidak mengisi aspek · Detail (dari berteks)"]
-        fig = go.Figure(go.Bar(x=v, y=lbl, orientation="h", marker_color=[PINK, PINK, ABU, ABU],
-                               text=[f"{fnum(x, 1)}%" for x in v], textposition="outside"))
-        fig.update_yaxes(autorange="reversed")
-        fig.update_xaxes(range=[0, 110], ticksuffix="%")
-        st.plotly_chart(gaya(fig, 240, legend=False), width="stretch")
-    callout(f"Pengisi aspek menulis teks <span class='hl'>{fnum(v[0], 1)}%</span> vs <span class='hl'>{fnum(v[2], 1)}%"
-            f"</span> pada yang tidak mengisi. Di antara yang berteks, porsi Detail-nya <span class='hl'>{fnum(v[1], 1)}%"
-            f"</span> vs <span class='hl'>{fnum(v[3], 1)}%</span>. Mengisi aspek jauh lebih berkaitan dengan "
-            "<b>mau menulis atau tidak</b> daripada dengan <b>seberapa panjang</b> tulisannya.", "💡 APA ARTINYA")
+
+    v = [_p(isi, df["Ada_Teks"]), _p(isi & df["Ada_Teks"], df["Kategori"] == "Detail"),
+         _p(~isi, df["Ada_Teks"]), _p(~isi & df["Ada_Teks"], df["Kategori"] == "Detail")]
+    st.write("")
+    a, b = st.columns([1.35, 1], gap="medium")
+    with a:
+        with card("pengisi", "Pengisi aspek vs bukan", "% menulis teks, dan % Detail di antara yang berteks"):
+            xcat = ["Menulis teks", "Detail (dari yang berteks)"]
+            fig = go.Figure()
+            for nama, vals, col in [("Mengisi ≥1 aspek", [v[0], v[1]], BRAND), ("Tidak mengisi aspek", [v[2], v[3]], NEUTRAL)]:
+                fig.add_bar(x=xcat, y=vals, name=nama, marker_color=col, cliponaxis=False,
+                            text=[f"{fnum(x, 1)}%" for x in vals], textposition="outside",
+                            textfont=dict(color=INK, size=12), hovertemplate="%{x} · " + nama + ": %{y:.1f}%<extra></extra>")
+            fig.update_layout(barmode="group", bargroupgap=.08, bargap=.35)
+            fig.update_yaxes(range=[0, 100], ticksuffix="%")
+            show(style(fig, 300, legend=True))
+    with b:
+        insight(f"Pengisi aspek menulis teks <b>{fnum(v[0], 1)}%</b> vs <b>{fnum(v[2], 1)}%</b> pada yang tidak "
+                f"mengisi. Di antara yang berteks, porsi Detail-nya <b>{fnum(v[1], 1)}%</b> vs <b>{fnum(v[3], 1)}%</b>. "
+                "Mengisi aspek jauh lebih berkaitan dengan <b>mau menulis atau tidak</b> daripada dengan "
+                "<b>seberapa panjang</b> tulisannya.")
 
 
-# ============================================================================
+# =============================================================================
 # 06 · MODEL PREDIKSI  (seluruh data, ambang = median)
-# ============================================================================
+# =============================================================================
 FITUR = ["Isi_Kinerja", "Isi_Fitur", "Isi_Harga", "Th_2024", "Th_2025", "Th_2026"]
 NAMA_FITUR = ["Isi aspek kinerja", "Isi aspek fitur", "Isi aspek harga",
               "Tahun 2024 (vs 2023)", "Tahun 2025 (vs 2023)", "Tahun 2026 (vs 2023)"]
@@ -705,7 +1143,7 @@ def latih_model():
         return dict(Akurasi=accuracy_score(yte, pred) * 100, Presisi=precision_score(yte, pred, zero_division=0) * 100,
                     Recall=recall_score(yte, pred) * 100, F1=f1_score(yte, pred) * 100)
 
-    # Odds ratio & simulasi memakai model yang dilatih pada seluruh ulasan berteks (sama seperti laporan R);
+    # Odds ratio & simulasi memakai model pada seluruh ulasan berteks (sama seperti laporan R);
     # metrik dan confusion matrix memakai model data latih yang diuji pada data uji.
     logit_full = sm.Logit(y, sm.add_constant(X)).fit(disp=0)
     ci = logit_full.conf_int()
@@ -718,106 +1156,120 @@ def latih_model():
     )
 
 
-def plot_cm(cm, judul):
-    with st.container(border=True):
-        st.markdown(f"#### Confusion matrix · {judul}")
-        st.caption("Data uji · diagonal = tebakan benar")
+def plot_cm(cm, judul_cm, key):
+    with card(key, f"Confusion matrix · {judul_cm}", "Data uji · diagonal = tebakan benar"):
         fig = go.Figure(go.Heatmap(z=cm, x=["Ditebak Detail", "Ditebak Singkat"], y=["Aktual Detail", "Aktual Singkat"],
-                                   colorscale=[[0, "#FCE4EC"], [1, PINK]], showscale=False, text=cm,
-                                   texttemplate="<b>%{text}</b>", textfont=dict(size=22), xgap=6, ygap=6,
-                                   hovertemplate="%{y} · %{x}: %{z}<extra></extra>"))
-        fig.update_yaxes(autorange="reversed")
-        fig.update_xaxes(side="top")
-        st.plotly_chart(gaya(fig, 260, legend=False), width="stretch")
+                                   colorscale=[[0, "#FCE7EF"], [1, "#C2185B"]], showscale=False, xgap=6, ygap=6,
+                                   hovertemplate="%{y} · %{x}: <b>%{z}</b><extra></extra>"))
+        mid = (cm.max() + cm.min()) / 2
+        for i, row in enumerate(cm):
+            for j, val in enumerate(row):
+                fig.add_annotation(x=j, y=i, text=f"<b>{val}</b>", showarrow=False,
+                                   font=dict(size=24, color="#FFFFFF" if val > mid else INK))
+        fig.update_yaxes(autorange="reversed", tickfont=dict(color=INK2, size=12))
+        fig.update_xaxes(side="top", tickfont=dict(color=INK2, size=12))
+        style(fig, 270, hbar=True, top=30)
+        show(fig)
 
 
-def hal_06():
-    header("06", "Bisakah panjang ulasan diprediksi?",
-           "Klasifikasi ulasan berteks menjadi Detail atau Singkat berdasarkan aspek yang diisi dan tahun ulasan. "
-           "Model dilatih sekali dengan ambang = median data dan tidak terpengaruh filter.", "Model Prediksi")
+def hal_model():
+    judul("06", "Model Prediksi", "Bisakah panjang ulasan diprediksi?",
+          "<b>Apa yang dianalisis:</b> klasifikasi ulasan berteks menjadi Detail atau Singkat berdasarkan aspek "
+          "yang diisi dan tahun ulasan. Model dilatih sekali dengan ambang = median data dan tidak terpengaruh filter.")
     M = latih_model()
     s, sd = M["skor_lr"], M["skor_dt"]
-    callout(f"Regresi logistik mencapai akurasi <span class='hl'>{fnum(s['Akurasi'], 1)}%</span>, dibandingkan tebakan "
-            f"mayoritas (<span class='hl'>{fnum(M['mayoritas'], 1)}%</span>). Aspek dan tahun bukan penentu kuat "
-            "panjang ulasan.")
-    c = st.columns(4)
-    info = [("TARGET", f"<b>Detail vs Singkat</b> · {M['n_tr']} data latih, {M['n_te']} data uji (70/30, stratified)"),
-            ("FITUR", "Isi aspek kinerja, fitur, harga, dan tahun ulasan (2023 sebagai acuan)"),
-            ("METODE", "Regresi logistik (utama) dan decision tree kedalaman 3 (pembanding)"),
-            ("TIDAK DIPAKAI", "Panjang dan kata ulasan, karena target dibuat dari panjang teks (mencegah data leakage)")]
-    for col, (k, t) in zip(c, info):
-        with col:
-            st.markdown(f'<div class="card"><div class="eyebrow">{k}</div><br>{t}</div>', unsafe_allow_html=True)
+    temuan(f"Regresi logistik mencapai akurasi <span class='hl'>{fnum(s['Akurasi'], 1)}%</span>, hanya sedikit di "
+           f"atas tebakan mayoritas (<span class='hl'>{fnum(M['mayoritas'], 1)}%</span>). Aspek dan tahun bukan "
+           "penentu kuat panjang ulasan.")
+    spec = [("target", "Target", f"<b>Detail vs Singkat</b> · {M['n_tr']} data latih, {M['n_te']} data uji (70/30, stratified)"),
+            ("layers", "Fitur", "Isi aspek kinerja, fitur, harga, dan tahun ulasan (2023 sebagai acuan)"),
+            ("branch", "Metode", "Regresi logistik (utama) dan decision tree kedalaman 3 (pembanding)"),
+            ("alert", "Tidak dipakai", "Panjang dan kata ulasan, karena target dibuat dari panjang teks (mencegah data leakage)")]
+    md('<div class="ud ud-grid" style="--min:220px">' + "".join(
+        f'<div class="ud-tile" style="padding:15px 16px"><div class="k">{icon(i, 14)}{k}</div><div class="d">{t}</div></div>'
+        for i, k, t in spec) + '</div>')
+    gap = s["Akurasi"] - M["mayoritas"]
+    kpis([
+        dict(label="Akurasi", value=fnum(s["Akurasi"], 1), unit="%", ic="target", accent=True,
+             note=f'<span class="ud-delta">+{fnum(gap, 1)} poin</span>vs tebakan mayoritas <b>{fnum(M["mayoritas"], 1)}%</b>'),
+        dict(label="Presisi", value=fnum(s["Presisi"], 1), unit="%", note="tebakan Detail yang benar", ic="check"),
+        dict(label="Recall", value=fnum(s["Recall"], 1), unit="%", note="ulasan Detail yang tertangkap", ic="search"),
+        dict(label="F1-score", value=fnum(s["F1"], 1), unit="%", note="keseimbangan presisi &amp; recall", ic="sliders"),
+    ])
+
+    a, b = st.columns([1.5, 1], gap="medium")
+    with a:
+        with card("or", "Pengaruh tiap fitur (odds ratio)",
+                  "Titik = odds ratio · garis = selang kepercayaan 95% · garis putus = 1 (tidak berpengaruh) · "
+                  "titik kosong = tidak signifikan"):
+            o = M["orr"].copy()
+            o.index = NAMA_FITUR
+            fig = go.Figure()
+            for nm, r in o.iterrows():
+                sig = r.p < 0.05
+                fig.add_scatter(x=[r.lo, r.hi], y=[nm, nm], mode="lines", line=dict(color=SOFT, width=4),
+                                hoverinfo="skip", showlegend=False)
+                fig.add_scatter(x=[r.OR], y=[nm], mode="markers", showlegend=False,
+                                marker=dict(size=13, color=BRAND if sig else "#FFFFFF", line=dict(color=BRAND, width=2.5)),
+                                hovertemplate=f"<b>{nm}</b><br>OR = {fnum(r.OR, 2)}<br>95% CI {fnum(r.lo, 2)}–{fnum(r.hi, 2)}"
+                                              f"<br>p = {fnum(r.p, 3)}<extra></extra>")
+            fig.add_vline(x=1, line=dict(color=INK2, width=1, dash="dash"))
+            lo_ax, hi_ax = min(o["lo"].min(), .25) * .85, max(o["hi"].max(), 8) * 1.15
+            fig.update_xaxes(type="log", range=[np.log10(lo_ax), np.log10(hi_ax)],
+                             tickvals=[.25, .5, 1, 2, 4, 8], ticktext=["0,25", "0,5", "1", "2", "4", "8"],
+                             showgrid=True, gridcolor="#F1F1F4")
+            fig.update_yaxes(autorange="reversed", showgrid=False, tickfont=dict(color=INK2, size=12))
+            show(style(fig, 330))
+            k = o.iloc[0]
+            md(f'<div class="ud" style="font-size:.82rem;color:#80808C;padding:0 0 8px">Odds ratio isi aspek kinerja = '
+               f'<b style="color:{BRAND}">{fnum(k.OR, 2)}</b> (95% CI {fnum(k.lo, 2)}–{fnum(k.hi, 2)}, p = {fnum(k.p, 3)}): '
+               f'<b style="color:#1F1F24">{"signifikan" if k.p < .05 else "tidak signifikan"}</b> pada α = 0,05.</div>')
+    with b:
+        with card("sim", "Simulasi prediksi", "Pilih karakteristik pembeli untuk melihat peluang ulasan Detail",
+                  badge_txt="Interaktif"):
+            t1 = st.toggle("Mengisi aspek kinerja", key="sim_k")
+            t2 = st.toggle("Mengisi aspek fitur terbaik", key="sim_f")
+            t3 = st.toggle("Mengisi aspek sepadan harga", key="sim_h")
+            th = st.segmented_control("Tahun ulasan", [2023, 2024, 2025, 2026], default=2025, key="sim_th") or 2025
+            x = pd.DataFrame([[1, int(t1), int(t2), int(t3), int(th == 2024), int(th == 2025), int(th == 2026)]],
+                             columns=["const"] + FITUR)
+            p = float(M["logit"].predict(x)[0]) * 100
+            tebak = "Detail" if p >= 50 else "Singkat"
+            md(f'<div class="ud" style="padding:10px 0 4px"><div style="font-size:.8rem;color:#80808C;font-weight:600">'
+               f'Peluang tergolong Detail</div><div class="ud-big" style="font-size:3rem">{fnum(p, 1)}%</div>'
+               f'<div class="ud-gauge"><div class="f" style="width:{p:.1f}%"></div><div class="m"></div>'
+               f'<div class="ml">batas 50%</div></div>'
+               f'<div style="font-size:.86rem;color:#4A4A55">Model menebak: {badge(tebak)}</div></div>')
+
+    a, b = st.columns(2, gap="medium")
+    with a:
+        plot_cm(M["cm_lr"], "regresi logistik", "cm_lr")
+    with b:
+        plot_cm(M["cm_dt"], "decision tree", "cm_dt")
     st.write("")
-    c = st.columns(4)
-    with c[0]: card("Akurasi", fnum(s["Akurasi"], 1), f"vs tebakan mayoritas <b>{fnum(M['mayoritas'], 1)}%</b>", "%", True)
-    with c[1]: card("Presisi", fnum(s["Presisi"], 1), "tebakan Detail yang benar", "%")
-    with c[2]: card("Recall", fnum(s["Recall"], 1), "ulasan Detail yang tertangkap", "%")
-    with c[3]: card("F1-score", fnum(s["F1"], 1), "keseimbangan presisi & recall", "%")
 
+    with card("banding", "Perbandingan model", "Persen, pada data uji · nilai terbaik per kolom ditandai"):
+        best = {m: max(s[m], sd[m]) for m in s}
+        rows = ""
+        for nama, sk in [("Regresi logistik", s), ("Decision tree", sd)]:
+            cells = "".join(f'<td class="num{" best" if sk[m] == best[m] else ""}">{fnum(sk[m], 1)}</td>' for m in s)
+            rows += f'<tr><td class="mdl">{nama}</td>{cells}</tr>'
+        md('<div class="ud ud-tbl-wrap" style="margin-bottom:10px"><table class="ud-tbl" style="min-width:480px">'
+           '<thead><tr><th>Model</th><th class="num">Akurasi</th><th class="num">Presisi</th><th class="num">Recall</th>'
+           f'<th class="num">F1</th></tr></thead><tbody>{rows}</tbody></table></div>')
     st.write("")
-    with st.container(border=True):
-        st.markdown("#### Pengaruh tiap fitur (odds ratio)")
-        st.caption("Titik = odds ratio · garis = selang kepercayaan 95% · garis putus = 1 (tidak berpengaruh) · "
-                   "titik kosong = tidak signifikan")
-        o = M["orr"].copy()
-        o.index = NAMA_FITUR
-        fig = go.Figure()
-        for nm, r in o.iterrows():
-            sig = r.p < 0.05
-            fig.add_scatter(x=[r.lo, r.hi], y=[nm, nm], mode="lines", line=dict(color=PINK_MUDA, width=3),
-                            hoverinfo="skip", showlegend=False)
-            fig.add_scatter(x=[r.OR], y=[nm], mode="markers", showlegend=False,
-                            marker=dict(size=13, color=PINK if sig else "white", line=dict(color=PINK, width=2.5)),
-                            hovertemplate=f"{nm}<br>OR = {r.OR:.2f} (95% CI {r.lo:.2f}–{r.hi:.2f})<br>p = {r.p:.3f}"
-                                          "<extra></extra>")
-        fig.add_vline(x=1, line_dash="dash", line_color="#888")
-        fig.update_xaxes(type="log", tickvals=[.25, .5, 1, 2, 4, 8])
-        fig.update_yaxes(autorange="reversed")
-        st.plotly_chart(gaya(fig, 330, legend=False), width="stretch")
-        k = o.iloc[0]
-        st.caption(f"Odds ratio isi aspek kinerja = **{fnum(k.OR, 2)}** (95% CI {fnum(k.lo, 2)}–{fnum(k.hi, 2)}, "
-                   f"p = {fnum(k.p, 3)}): "
-                   f"**{'signifikan' if k.p < .05 else 'tidak signifikan'}** pada α = 0,05.")
-
-    with st.container(border=True):
-        st.markdown("#### Simulasi prediksi")
-        st.caption("Pilih karakteristik pembeli untuk melihat peluang ulasan Detail menurut regresi logistik")
-        a = st.checkbox("Mengisi aspek kinerja")
-        b = st.checkbox("Mengisi aspek fitur terbaik")
-        c3 = st.checkbox("Mengisi aspek sepadan harga")
-        th = st.selectbox("Tahun ulasan", [2023, 2024, 2025, 2026], index=2)
-        x = pd.DataFrame([[1, int(a), int(b), int(c3), int(th == 2024), int(th == 2025), int(th == 2026)]],
-                         columns=["const"] + FITUR)
-        p = float(M["logit"].predict(x)[0]) * 100
-        st.markdown(f"<div style='font-size:3rem;font-weight:800;color:{PINK}'>{fnum(p, 1)}%</div>",
-                    unsafe_allow_html=True)
-        st.progress(p / 100)
-        st.caption(f"Peluang ulasan ini tergolong Detail. Model menebak: **{'Detail' if p >= 50 else 'Singkat'}** "
-                   "(batas 50%).")
-
-    a, b = st.columns(2)
-    with a: plot_cm(M["cm_lr"], "regresi logistik")
-    with b: plot_cm(M["cm_dt"], "decision tree")
-
-    with st.container(border=True):
-        st.markdown("#### Perbandingan model")
-        st.caption("Persen, pada data uji")
-        tb = pd.DataFrame([s, sd], index=["Regresi logistik", "Decision tree"]).map(lambda v: fnum(v, 1))
-        st.table(tb)
-    callout("Kedua model hanya sedikit lebih baik daripada menebak kelas terbanyak, dan selang kepercayaan odds ratio "
+    insight("Kedua model hanya sedikit lebih baik daripada menebak kelas terbanyak, dan selang kepercayaan odds ratio "
             "semua fitur memotong 1. Artinya, mengisi aspek atau tahun ulasan tidak cukup untuk menebak apakah "
             "seseorang akan menulis ulasan panjang. Faktor lain, seperti isi pengalaman pembeli, kemungkinan lebih "
-            "menentukan.", "💡 APA ARTINYA")
+            "menentukan.")
 
 
-# ============================================================================
+# =============================================================================
 # 07 · INSIGHT & REKOMENDASI  (seluruh data)
-# ============================================================================
-def hal_07():
-    header("07", "Enam temuan utama dan apa yang perlu dilakukan",
-           "Rangkuman dari seluruh analisis. Halaman ini memakai seluruh data (tidak terpengaruh filter).",
-           "Insight & Rekomendasi")
+# =============================================================================
+def hal_insight():
+    judul("07", "Insight & Rekomendasi", "Enam temuan utama dan apa yang perlu dilakukan",
+          "Rangkuman dari seluruh analisis, disusun dari temuan ke tindakan.")
     d = df_all.copy()
     d["Kategori"] = kategori(d, MEDIAN)
     n, nt = len(d), int(d["Ada_Teks"].sum())
@@ -827,88 +1279,120 @@ def hal_07():
     pdet = dt.groupby("Tahun")["Kategori"].apply(lambda s: (s == "Detail").mean() * 100)
     isi = d["Jumlah_Aspek"] > 0
     M = latih_model()
-    temuan = [
+    find = [
         (f"{fnum(nt / n * 100, 1)}%", "Mayoritas mau bercerita",
-         f"{nt} dari {n} pembeli menulis ulasan teks, bukan sekadar memberi penilaian.", True),
+         f"{nt} dari {n} pembeli menulis ulasan teks, bukan sekadar memberi penilaian.", True, "03"),
         (f"“{kata}”", "Rasa aman nomor satu",
-         f"Kata terbanyak ({jml}×), disusul “alhamdulillah” dan “beli”: pembeli menyoroti pengiriman, kondisi barang, "
-         "dan keaslian.", False),
-        (f"{asp['Kinerja']} <small>vs</small> {asp['Harga']}", "Kinerja paling dinilai",
-         f"Aspek harga ({asp['Harga']}) dan fitur ({asp['Fitur']}) jarang diisi pembeli.", False),
-        (f"{fnum(pdet.iloc[0], 1)}% → {fnum(pdet.iloc[-1], 1)}%", f"Porsi ulasan Detail turun {pdet.index[0]} → {pdet.index[-1]}",
-         "Early adopter 2023 menulis lebih panjang; ulasan populer juga dari masa awal rilis.", False),
-        (f"{fnum(d.loc[isi, 'Ada_Teks'].mean() * 100, 1)}% <small>vs</small> {fnum(d.loc[~isi, 'Ada_Teks'].mean() * 100, 1)}%",
+         f"Kata terbanyak ({jml}×), disusul “alhamdulillah” dan “beli”: pembeli menyoroti pengiriman, kondisi "
+         "barang, dan keaslian.", False, "05"),
+        (f"{asp['Kinerja']}<small>vs</small>{asp['Harga']}", "Kinerja paling dinilai",
+         f"Aspek harga ({asp['Harga']}) dan fitur ({asp['Fitur']}) jarang diisi pembeli.", False, "03"),
+        (f"{fnum(pdet.iloc[0], 1)}%<small>→</small>{fnum(pdet.iloc[-1], 1)}%",
+         f"Porsi Detail turun {pdet.index[0]} → {pdet.index[-1]}",
+         "Early adopter 2023 menulis lebih panjang; ulasan populer juga dari masa awal rilis.", False, "04"),
+        (f"{fnum(d.loc[isi, 'Ada_Teks'].mean() * 100, 1)}%<small>vs</small>{fnum(d.loc[~isi, 'Ada_Teks'].mean() * 100, 1)}%",
          "Pengisi aspek lebih rajin menulis",
-         "Pembeli yang mengisi aspek jauh lebih sering menulis teks; soal panjang tulisan, bedanya jauh lebih kecil.", False),
+         "Pembeli yang mengisi aspek jauh lebih sering menulis teks; soal panjang tulisan, bedanya jauh lebih kecil.",
+         False, "05"),
         (f"{fnum(M['skor_lr']['Akurasi'], 1)}%", "Panjang ulasan sulit ditebak",
          f"Akurasi model hanya sedikit di atas tebakan mayoritas ({fnum(M['mayoritas'], 1)}%): aspek dan tahun bukan "
-         "penentu panjang ulasan.", False),
+         "penentu panjang ulasan.", False, "06"),
     ]
-    for i in range(0, 6, 2):
-        cols = st.columns(2)
-        for col, (v, j, t, acc) in zip(cols, temuan[i:i + 2]):
-            with col:
-                st.markdown(f'<div class="card"><div class="v" style="color:{PINK if acc else "#1A1A1A"}">{v}</div>'
-                            f'<b>{j}</b><div class="d">{t}</div></div>', unsafe_allow_html=True)
-        st.write("")
-    callout("<b>Pembeli iPhone 15 Pink di Shopee lebih peduli pada pengalaman membeli (pengiriman aman, barang mulus, "
-            "original iBox) daripada spesifikasi. Pembeli yang mengisi aspek penilaian lebih sering menulis ulasan, dan "
-            "ulasan yang lebih panjang cenderung lebih banyak disukai. Namun panjang ulasan itu sendiri hampir tidak "
-            "bisa ditebak dari aspek yang diisi atau tahun ulasan.</b>", "✓ KESIMPULAN")
-    rek = [
-        ("🏪 Untuk penjual", "Tonjolkan packaging aman dan jaminan original iBox di deskripsi produk.<br>"
-                            "Ajak pembeli mengisi aspek penilaian: mereka yang mengisi lebih sering menulis ulasan."),
-        ("👤 Untuk calon pembeli", "Ulasan dengan suka tertinggi umumnya ulasan lama; baca juga ulasan terbaru.<br>"
-                                  "Gunakan halaman Cari Ulasan untuk mengecek kata “ibox” atau “segel”."),
-        ("🔍 Untuk analisis lanjutan", "Scrape ulang dengan rating bintang agar kepuasan bisa diukur langsung.<br>"
-                                      "Tambahkan analisis sentimen dan fitur teks untuk model yang lebih kuat."),
-    ]
-    for col, (j, t) in zip(st.columns(3), rek):
-        with col:
-            st.markdown(f'<div class="card"><b>{j}</b><br><br><span class="d" style="font-size:.9rem">{t}</span></div>',
-                        unsafe_allow_html=True)
-    st.write("")
-    callout("Data tidak memuat rating bintang; jumlah suka dipengaruhi lama ulasan tayang; fitur model terbatas pada "
-            "pengisian aspek dan tahun; ambang Detail (median) adalah pilihan analis, bukan batas baku.", "KETERBATASAN")
-    with st.expander("Definisi istilah"):
-        st.markdown(f"""
-- **Ulasan Detail** – ulasan berteks dengan panjang ≥ ambang (default median = {int(MEDIAN)} karakter).
-- **Ulasan Singkat** – ulasan berteks dengan panjang < ambang.
-- **Tanpa teks** – pembeli hanya memberi penilaian tanpa menulis ulasan.
-- **Aspek** – isian opsional Shopee: kinerja produk, fitur terbaik, sepadan harga.
-- **Korelasi Spearman (ρ)** – ukuran kekuatan hubungan monoton dua variabel (−1 sampai 1).
-- **Odds ratio** – kelipatan peluang (odds) ulasan Detail bila fitur bernilai 1; 1 berarti tidak berpengaruh.
-- **Tebakan mayoritas** – akurasi bila model selalu menebak kelas terbanyak.
-""")
+    md('<div class="ud ud-grid" style="--min:300px">' + "".join(
+        f'<div class="ud-tile ud-find{" accent" if acc else ""}"><div class="top"><span class="no">{i + 1:02d}</span>'
+        f'<span class="src">Halaman {src}</span></div><div class="v" style="margin-top:12px">{v}</div>'
+        f'<div class="h">{j}</div><div class="d">{t}</div></div>'
+        for i, (v, j, t, acc, src) in enumerate(find)) + '</div>')
+
+    md(f'<div class="ud ud-dark"><div class="ic">{icon("check", 22)}</div><div><div class="k">Kesimpulan</div>'
+       '<div class="x">Pembeli iPhone 15 Pink di Shopee lebih peduli pada <b>pengalaman membeli</b> (pengiriman aman, '
+       'barang mulus, original iBox) daripada spesifikasi. Pembeli yang mengisi aspek penilaian lebih sering menulis '
+       'ulasan, dan ulasan yang lebih panjang cenderung lebih banyak disukai. Namun panjang ulasan itu sendiri '
+       '<b>hampir tidak bisa ditebak</b> dari aspek yang diisi atau tahun ulasan.</div></div></div>')
+
+    md('<div class="ud ud-eyebrow" style="margin:10px 0 10px">Rekomendasi</div>')
+    rek = [("store", "Untuk penjual", ["Tonjolkan packaging aman dan jaminan original iBox di deskripsi produk.",
+                                       "Ajak pembeli mengisi aspek penilaian: mereka yang mengisi lebih sering menulis ulasan."]),
+           ("user", "Untuk calon pembeli", ["Ulasan dengan suka tertinggi umumnya ulasan lama; baca juga ulasan terbaru.",
+                                            "Gunakan halaman Cari Ulasan untuk mengecek kata “ibox” atau “segel”."]),
+           ("search", "Untuk analisis lanjutan", ["Scrape ulang dengan rating bintang agar kepuasan bisa diukur langsung.",
+                                                  "Tambahkan analisis sentimen dan fitur teks untuk model yang lebih kuat."])]
+    md('<div class="ud ud-grid" style="--min:280px">' + "".join(
+        f'<div class="ud-tile"><div class="ic">{icon(i, 19)}</div><div class="h">{j}</div>'
+        f'<ul style="margin:6px 0 0;padding-left:18px;color:#4A4A55;font-size:.87rem;line-height:1.65">'
+        f'{"".join(f"<li>{x}</li>" for x in items)}</ul></div>' for i, j, items in rek) + '</div>')
+
+    insight("Data tidak memuat rating bintang; jumlah suka dipengaruhi lama ulasan tayang; fitur model terbatas pada "
+            "pengisian aspek dan tahun; ambang Detail (median) adalah pilihan analis, bukan batas baku.",
+            label="Keterbatasan", ic="alert")
+    with st.expander("Definisi istilah", icon=":material/menu_book:"):
+        defs = [("Ulasan Detail", f"Ulasan berteks dengan panjang ≥ ambang (default median = {int(MEDIAN)} karakter)."),
+                ("Ulasan Singkat", "Ulasan berteks dengan panjang &lt; ambang."),
+                ("Tanpa teks", "Pembeli hanya memberi penilaian tanpa menulis ulasan."),
+                ("Aspek", "Isian opsional Shopee: kinerja produk, fitur terbaik, sepadan harga."),
+                ("Korelasi Spearman (ρ)", "Ukuran kekuatan hubungan monoton dua variabel (−1 sampai 1)."),
+                ("Odds ratio", "Kelipatan peluang (odds) ulasan Detail bila fitur bernilai 1; 1 berarti tidak berpengaruh."),
+                ("Tebakan mayoritas", "Akurasi bila model selalu menebak kelas terbanyak.")]
+        md('<div class="ud ud-tbl-wrap"><table class="ud-tbl"><thead><tr><th>Istilah</th><th>Definisi</th></tr></thead>'
+           '<tbody>' + "".join(f'<tr><td class="mdl" style="white-space:nowrap">{a}</td><td>{b}</td></tr>' for a, b in defs)
+           + '</tbody></table></div>')
 
 
-# ============================================================================
-# 08 · LAMPIRAN: CARI ULASAN  (terfilter)
-# ============================================================================
-def hal_08():
-    header("08", "Cari ulasan asli", "Telusuri teks ulasan berdasarkan kata kunci. Filter di sidebar tetap berlaku.",
-           "Lampiran")
-    kosong()
-    a, b = st.columns([2, 1])
-    q = a.text_input("KATA KUNCI", placeholder="ibox, garansi, lecet…")
-    urut = b.selectbox("URUTKAN", ["Suka terbanyak", "Terbaru", "Terlama", "Terpanjang", "Terpendek"])
-    d = dft
-    if q.strip():
+# =============================================================================
+# 08 · CARI ULASAN  (terfilter)
+# =============================================================================
+def _reset_hal():
+    ss.hal_cari = 1
+
+
+def hal_cari():
+    judul("08", "Lampiran", "Cari ulasan asli",
+          "Telusuri teks ulasan berdasarkan kata kunci. Filter di sidebar tetap berlaku.")
+    butuh_data()
+    with card("cari"):
+        a, b, c = st.columns([2.4, 1.2, .8], vertical_alignment="bottom")
+        q = a.text_input("Kata kunci", placeholder="ibox, garansi, lecet…  (pisahkan dengan koma)",
+                         icon=":material/search:", key="q_cari", on_change=_reset_hal)
+        urut = b.selectbox("Urutkan", ["Suka terbanyak", "Terbaru", "Terlama", "Terpanjang", "Terpendek"],
+                           key="urut_cari", on_change=_reset_hal)
+        per = c.selectbox("Baris", [10, 20, 50], key="per_cari", on_change=_reset_hal)
+        d = dft
         kws = [k.strip().lower() for k in q.split(",") if k.strip()]
-        d = d[d["Ulasan_Clean"].apply(lambda s: any(k in s for k in kws))]
-    kol, asc = {"Suka terbanyak": ("Suka", False), "Terbaru": ("Waktu_Ulasan", False), "Terlama": ("Waktu_Ulasan", True),
-                "Terpanjang": ("Panjang", False), "Terpendek": ("Panjang", True)}[urut]
-    d = d.sort_values(kol, ascending=asc)
-    st.markdown(f"<span class='hl'>{len(d)}</span> **ulasan cocok** · menampilkan maksimal 40 ulasan teratas",
-                unsafe_allow_html=True)
-    tabel_ulasan(d, 40)
-    st.download_button("⬇ Unduh hasil (CSV)",
-                       d[["Waktu_Ulasan", "Ulasan_Clean", "Kategori", "Panjang", "Suka"]].to_csv(index=False),
-                       "hasil_cari_ulasan.csv", "text/csv")
+        if kws:
+            d = d[d["Ulasan_Clean"].apply(lambda s: any(k in s for k in kws))]
+        kol, asc = {"Suka terbanyak": ("Suka", False), "Terbaru": ("Waktu_Ulasan", False),
+                    "Terlama": ("Waktu_Ulasan", True), "Terpanjang": ("Panjang", False),
+                    "Terpendek": ("Panjang", True)}[urut]
+        d = d.sort_values(kol, ascending=asc)
+        n_hal = max(1, int(np.ceil(len(d) / per)))
+        if ss.get("hal_cari", 1) > n_hal:
+            ss.hal_cari = 1
+        cnt = Counter(d["Kategori"])
+        pecah = "".join(f'<span class="bdg"><i style="background:{WARNA_KAT[k]}"></i>{k} · {cnt.get(k, 0)}</span>'
+                        for k in ["Detail", "Singkat"])
+        md(f'<div class="ud" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin:6px 0 4px">'
+           f'<div style="font-size:.92rem;color:#4A4A55"><b class="hl" style="font-size:1.05rem">{len(d)}</b> ulasan cocok</div>'
+           f'<div class="ud-chips">{pecah}</div></div>')
+        if d.empty:
+            md(kosong_box("Tidak ada ulasan yang memuat kata kunci tersebut.", "search"))
+        else:
+            hal = ss.get("hal_cari", 1)
+            mulai = (hal - 1) * per
+            tabel_ulasan(d.iloc[mulai:mulai + per], kws)
+            p1, p2, p3 = st.columns([2.2, .9, 1.1], vertical_alignment="center")
+            p1.caption(f"Menampilkan {mulai + 1}–{min(mulai + per, len(d))} dari {len(d)} ulasan · "
+                       f"halaman {hal} dari {n_hal}")
+            p2.number_input("Halaman", 1, n_hal, step=1, key="hal_cari", label_visibility="collapsed")
+            p3.download_button("Unduh CSV", d[["Waktu_Ulasan", "Ulasan_Clean", "Kategori", "Panjang", "Suka"]].to_csv(index=False),
+                               "hasil_cari_ulasan.csv", "text/csv", icon=":material/download:", width="stretch")
 
 
-# ----------------------------------------------------------------------------
+# =============================================================================
+# RENDER
+# =============================================================================
+topbar()
 {
-    HALAMAN[0]: hal_01, HALAMAN[1]: hal_02, HALAMAN[2]: hal_03, HALAMAN[3]: hal_04,
-    HALAMAN[4]: hal_05, HALAMAN[5]: hal_06, HALAMAN[6]: hal_07, HALAMAN[7]: hal_08,
-}[halaman]()
+    "ringkasan": hal_ringkasan, "data": hal_data, "overview": hal_overview, "waktu": hal_waktu,
+    "isi": hal_isi, "model": hal_model, "insight": hal_insight, "cari": hal_cari,
+}[ss.nav]()
+nav_bawah()
