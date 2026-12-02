@@ -6,5 +6,3 @@ plotly
 scipy
 scikit-learn
 statsmodels
-wordcloud
-matplotlib
