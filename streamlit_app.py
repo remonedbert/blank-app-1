@@ -124,9 +124,26 @@ def bulan_label(periods):
 # ----------------------------------------------------------------------------
 # Data
 # ----------------------------------------------------------------------------
+def cari_file_data():
+    """Cari file Excel di beberapa lokasi umum (folder data/, folder aplikasi, folder kerja)."""
+    base = Path(__file__).parent
+    kandidat = [DATA_PATH, base / "ShopeeClean_final.xlsx", Path.cwd() / "data" / "ShopeeClean_final.xlsx",
+                Path.cwd() / "ShopeeClean_final.xlsx"]
+    for p in kandidat:
+        if p.exists():
+            return p
+    # nama file berbeda? ambil .xlsx pertama yang namanya memuat "shopee"
+    for folder in {base, base / "data", Path.cwd(), Path.cwd() / "data"}:
+        if folder.exists():
+            for p in sorted(folder.glob("*.xlsx")):
+                if "shopee" in p.name.lower():
+                    return p
+    return None
+
+
 @st.cache_data
-def load_data():
-    d = pd.read_excel(DATA_PATH)
+def load_data(sumber):
+    d = pd.read_excel(sumber)
     d["Respon_Penjual"] = d["Respon_Penjual"].str.replace("_x000D_", "", regex=False)
     d["Ada_Teks"] = d["Ulasan_Clean"].notna()
     d["Panjang"] = d["Ulasan_Clean"].str.len()
@@ -144,7 +161,16 @@ def kategori(d, ambang):
     return np.where(~d["Ada_Teks"], "Tanpa teks", np.where(d["Panjang"] >= ambang, "Detail", "Singkat"))
 
 
-df_all = load_data()
+_path = cari_file_data()
+if _path is not None:
+    df_all = load_data(str(_path))
+else:
+    st.warning("File data **ShopeeClean_final.xlsx** tidak ditemukan di repo. Unggah file Excel-nya di bawah, "
+               "atau simpan file itu di folder `data/` pada repo GitHub agar dimuat otomatis.")
+    _up = st.file_uploader("Unggah ShopeeClean_final.xlsx", type=["xlsx"])
+    if _up is None:
+        st.stop()
+    df_all = load_data(_up)
 MEDIAN = float(df_all.loc[df_all["Ada_Teks"], "Panjang"].median())
 if "ambang" not in st.session_state:
     st.session_state.ambang = int(MEDIAN)
@@ -547,7 +573,10 @@ def hal_05():
     with st.container(border=True):
         st.markdown("#### Awan kata ulasan")
         st.caption("Ukuran = frekuensi")
-        st.image(awan_kata(tuple(freq.most_common(70))), width="stretch")
+        try:
+            st.image(awan_kata(tuple(freq.most_common(70))), width="stretch")
+        except ImportError:
+            st.info("Paket `wordcloud` belum terpasang; tambahkan `wordcloud` ke requirements.txt.")
 
     with st.container(border=True):
         st.markdown("#### 15 kata teratas")
