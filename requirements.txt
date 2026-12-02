@@ -1,4 +1,10 @@
-streamlit
+streamlit>=1.46
 pandas
+numpy
 openpyxl
 plotly
+scipy
+scikit-learn
+statsmodels
+wordcloud
+matplotlib
