@@ -1,6 +1,14 @@
 [theme]
 base = "light"
 primaryColor = "#D81B60"
+backgroundColor = "#FAFAFA"
+secondaryBackgroundColor = "#F4F4F6"
+textColor = "#1F1F24"
+borderColor = "#E6E6EB"
+showWidgetBorder = true
+baseRadius = "10px"
+font = "'Plus Jakarta Sans':https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
+
+[theme.sidebar]
 backgroundColor = "#FFFFFF"
-secondaryBackgroundColor = "#FCEEF3"
-textColor = "#1A1A1A"
+secondaryBackgroundColor = "#F6F6F8"
