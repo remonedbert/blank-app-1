@@ -531,7 +531,8 @@ with st.sidebar:
     st.radio("Navigasi", KEYS, key="nav", label_visibility="collapsed",
              format_func=lambda k: f"{INFO[k][3]}  {INFO[k][1]} · {INFO[k][2]}")
     st.divider()
-  
+    md(f'<br><br>Kelompok 2 · Pengantar Sains Data</div>')
+
 _a, _b = ss.f_dari or DMIN, ss.f_sampai or DMAX
 if _a > _b:
     _a, _b = _b, _a
