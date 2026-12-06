@@ -48,6 +48,21 @@ ASPEK = {"Kinerja_Produk": "Kinerja", "Fitur_Terbaik": "Fitur", "Sepadan_Harga":
 BULAN = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"]
 SEED = 42  # seed pembagian data latih/uji
 
+# =============================================================================
+# DATA KELOMPOK — EDIT DI SINI
+# Isi nama, NIM, peran, dan kontribusi tiap anggota. Tambah/hapus baris sesuai jumlah anggota.
+# "foto" opsional: simpan foto di repo (mis. foto/budi.jpg) lalu tulis path-nya; kosongkan ("") untuk inisial.
+# =============================================================================
+KELOMPOK = "Kelompok 2"
+MATA_KULIAH = "Pengantar Sains Data"
+TIM = [
+    dict(nama="Nama Anggota 1", nim="NIM anggota", peran="Peran", tugas="Tuliskan kontribusi anggota di sini.", foto=""),
+    dict(nama="Nama Anggota 2", nim="NIM anggota", peran="Peran", tugas="Tuliskan kontribusi anggota di sini.", foto=""),
+    dict(nama="Nama Anggota 3", nim="NIM anggota", peran="Peran", tugas="Tuliskan kontribusi anggota di sini.", foto=""),
+    dict(nama="Nama Anggota 4", nim="NIM anggota", peran="Peran", tugas="Tuliskan kontribusi anggota di sini.", foto=""),
+    dict(nama="Nama Anggota 5", nim="NIM anggota", peran="Peran", tugas="Tuliskan kontribusi anggota di sini.", foto=""),
+]
+
 # Stopwords: kata sambung & kata umum yang tidak membawa makna topik (hasil sama dengan laporan R).
 STOPWORDS = set("""
 dan di nya dengan banget ini hp juga tapi ga yg ya bgt ke sudah tidak bisa untuk aku an udah pas aja
@@ -282,7 +297,7 @@ div.st-key-card_filterbar [data-testid="stDateInput"] input{font-size:.8rem;padd
 div.st-key-card_filterbar [data-testid="stButtonGroup"] button{min-height:32px;padding:0 10px;}
 div.st-key-card_filterbar [data-testid="stButtonGroup"] button p{font-size:.8rem;}
 [data-testid="stButtonGroup"] > div:has(> button){flex-wrap:wrap!important;overflow:visible!important;row-gap:6px;}
-/* spec strip (halaman 06) */
+/* spec strip */
 .ud-spec{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));background:#fff;border:1px solid var(--line);border-radius:14px;margin-bottom:12px;}
 .ud-spec > div{padding:12px 16px;border-left:1px solid var(--line);min-width:0;}
 .ud-spec > div:first-child{border-left:none;}
@@ -298,6 +313,27 @@ div.st-key-card_filterbar [data-testid="stButtonGroup"] button p{font-size:.8rem
 .ud-topic .r.on .bar div{background:var(--brand);}
 .ud-topic .n{text-align:right;font-weight:700;color:var(--ink);font-variant-numeric:tabular-nums;}
 .ud-cloud.compact{min-height:0;gap:2px 12px;padding:6px 0 10px;}
+/* pengantar: tim & kenali data */
+.ud-intro-top{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;padding:2px 0 14px;border-bottom:1px solid var(--line);}
+.ud-flow{display:flex;align-items:center;gap:10px;flex-wrap:wrap;}
+.ud-flow .s{display:flex;align-items:center;gap:8px;font-size:.82rem;font-weight:600;color:var(--muted);white-space:nowrap;}
+.ud-flow .n{width:26px;height:26px;border-radius:50%;border:1.5px solid #D9D9E0;background:#fff;display:grid;place-items:center;font-size:.74rem;font-weight:800;color:var(--muted);}
+.ud-flow .s.cur{color:var(--ink);} .ud-flow .s.cur .n{background:var(--brand);border-color:var(--brand);color:#fff;}
+.ud-flow .s.done{color:var(--ink2);} .ud-flow .s.done .n{background:var(--pale);border-color:#F2B8CE;color:var(--brand);}
+.ud-flow .ln{width:40px;height:2px;background:#E7E7EC;border-radius:2px;}
+@media (max-width:640px){.ud-flow .ln{width:14px;} .ud-flow .s .l{font-size:.74rem;}}
+.ud-team{display:grid;grid-template-columns:repeat(var(--cols,5),minmax(0,1fr));gap:14px;margin:0 0 16px;}
+@media (max-width:1000px){.ud-team{grid-template-columns:repeat(2,minmax(0,1fr));}}
+@media (max-width:520px){.ud-team{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;} .ud-member{padding:16px 10px 14px;}
+ .ud-member .av{width:60px;height:60px;font-size:1.15rem;margin-bottom:10px;} .ud-member .task{font-size:.74rem;}}
+.ud-member{background:#fff;border:1px solid var(--line);border-radius:18px;padding:22px 16px 18px;text-align:center;min-width:0;transition:transform .15s,box-shadow .15s,border-color .15s;}
+.ud-member:hover{transform:translateY(-2px);box-shadow:0 10px 26px rgba(216,27,96,.08);border-color:#F2C1D4;}
+.ud-member .av{width:84px;height:84px;border-radius:50%;margin:0 auto 14px;display:grid;place-items:center;background:linear-gradient(135deg,#F48FB1,#D81B60 60%,#9C0F4C);color:#fff;font-weight:800;font-size:1.55rem;letter-spacing:.02em;overflow:hidden;box-shadow:0 0 0 4px var(--pale);}
+.ud-member .av img{width:100%;height:100%;object-fit:cover;}
+.ud-member .nm{font-weight:800;color:var(--ink);font-size:1rem;line-height:1.3;overflow-wrap:anywhere;}
+.ud-member .nim{font-size:.78rem;color:var(--muted);margin:3px 0 10px;font-variant-numeric:tabular-nums;}
+.ud-member .role{display:inline-block;font-size:.72rem;font-weight:700;color:#9C0F4C;background:var(--pale);border-radius:999px;padding:4px 10px;margin-bottom:10px;}
+.ud-member .task{font-size:.8rem;color:var(--muted);line-height:1.55;}
 /* widgets */
 [data-testid="stExpander"] details{border-radius:14px;border-color:var(--line);background:#fff;}
 div[data-testid="stSegmentedControl"]{margin-bottom:0;}
@@ -484,35 +520,39 @@ DMIN, DMAX = df_all["Waktu_Ulasan"].min().date(), df_all["Waktu_Ulasan"].max().d
 TAHUN_OPS = sorted(int(t) for t in df_all["Tahun"].unique())
 
 # =============================================================================
-# NAVIGASI & FILTER (sidebar)
+# ALUR APLIKASI:  1) Tim kami  →  2) Kenali data  →  3) Dashboard analisis
 # =============================================================================
+TAHAP = [("tim", "Tim kami"), ("data", "Kenali data"), ("dashboard", "Dashboard analisis")]
 HAL = [
-    ("ringkasan", "01", "Ringkasan Proyek", ":material/space_dashboard:", False),
-    ("data", "02", "Data & Preprocessing", ":material/database:", False),
-    ("overview", "03", "Overview", ":material/insights:", True),
-    ("waktu", "04", "Waktu & Panjang", ":material/schedule:", True),
-    ("isi", "05", "Isi Ulasan", ":material/forum:", True),
-    ("model", "06", "Model Prediksi", ":material/model_training:", False),
-    ("insight", "07", "Insight & Rekomendasi", ":material/lightbulb:", False),
-    ("cari", "08", "Cari Ulasan", ":material/manage_search:", True),
+    ("overview", "01", "Overview", ":material/insights:", True),
+    ("waktu", "02", "Waktu & Panjang", ":material/schedule:", True),
+    ("isi", "03", "Isi Ulasan", ":material/forum:", True),
+    ("model", "04", "Model Prediksi", ":material/model_training:", False),
+    ("insight", "05", "Insight & Rekomendasi", ":material/lightbulb:", False),
+    ("cari", "06", "Cari Ulasan", ":material/manage_search:", True),
 ]
 KEYS = [h[0] for h in HAL]
 INFO = {h[0]: h for h in HAL}
 
-if "nav" not in ss:
-    ss.nav = KEYS[0]
-if "f_dari" not in ss:
-    ss.f_dari = DMIN
-if "f_sampai" not in ss:
-    ss.f_sampai = DMAX
-if "f_tahun" not in ss:
-    ss.f_tahun = TAHUN_OPS
-if "f_kat" not in ss:
-    ss.f_kat = URUTAN_KAT
+ss.setdefault("tahap", "tim")
+ss.setdefault("halaman", KEYS[0])
+ss.setdefault("f_dari", DMIN)
+ss.setdefault("f_sampai", DMAX)
+ss.setdefault("f_tahun", TAHUN_OPS)
+ss.setdefault("f_kat", URUTAN_KAT)
+
+
+def ke_tahap(t):
+    ss.tahap = t
 
 
 def go_to(k):
-    ss.nav = k
+    ss.halaman = k
+    ss.tahap = "dashboard"
+
+
+def _sync_nav():
+    ss.halaman = ss._nav
 
 
 def reset_filter():
@@ -524,14 +564,22 @@ def _sync(k):
     ss[k] = ss["_" + k]
 
 
-with st.sidebar:
-    md(f'<div class="ud ud-brand"><div class="logo">{icon("phone", 20)}</div><div><div class="n">Unboxing Data</div>'
-       f'<div class="s">Ulasan iPhone 15 128GB Pink · Shopee</div></div></div>')
-    md('<div class="ud ud-side-lbl">Menu analisis</div>')
-    st.radio("Navigasi", KEYS, key="nav", label_visibility="collapsed",
-             format_func=lambda k: f"{INFO[k][3]}  {INFO[k][1]} · {INFO[k][2]}")
-    st.divider()
-    md(f'<br><br>Kelompok 2 · Pengantar Sains Data</div>')
+if ss.tahap == "dashboard":
+    with st.sidebar:
+        md(f'<div class="ud ud-brand"><div class="logo">{icon("phone", 20)}</div><div><div class="n">Unboxing Data</div>'
+           f'<div class="s">Ulasan iPhone 15 128GB Pink · Shopee</div></div></div>')
+        md('<div class="ud ud-side-lbl">Menu analisis</div>')
+        ss._nav = ss.halaman
+        st.radio("Navigasi", KEYS, key="_nav", on_change=_sync_nav, label_visibility="collapsed",
+                 format_func=lambda k: f"{INFO[k][3]}  {INFO[k][1]} · {INFO[k][2]}")
+        st.divider()
+        md('<div class="ud ud-side-lbl">Pengantar</div>')
+        st.button("Tim kami", icon=":material/groups:", on_click=ke_tahap, args=("tim",), width="stretch", key="sb_tim")
+        st.button("Kenali data", icon=":material/dataset:", on_click=ke_tahap, args=("data",), width="stretch",
+                  key="sb_data")
+        md(f'<div class="ud ud-side-foot" style="margin-top:14px">Filter data ada di bagian atas halaman 01, 02, 03, '
+           f'dan 06.<br>Ambang Detail saat ini: <b>{ss.ambang} karakter</b> (atur di halaman 02).'
+           f'<br><br>{KELOMPOK} · {MATA_KULIAH}</div>')
 
 _a, _b = ss.f_dari or DMIN, ss.f_sampai or DMAX
 if _a > _b:
@@ -540,7 +588,7 @@ T0, T1 = pd.Timestamp(_a), pd.Timestamp(_b) + pd.Timedelta(days=1)
 df = df_all[(df_all["Waktu_Ulasan"] >= T0) & (df_all["Waktu_Ulasan"] < T1)
             & df_all["Tahun"].isin(ss.f_tahun) & df_all["Kategori"].isin(ss.f_kat)].copy()
 dft = df[df["Ada_Teks"]]  # ulasan berteks (terfilter)
-IDX = KEYS.index(ss.nav)
+IDX = KEYS.index(ss.halaman) if ss.halaman in KEYS else 0
 
 
 def chip(ic, teks, strong=False):
@@ -576,8 +624,8 @@ def topbar():
     else:
         chips = chip("database", "Seluruh data · tidak terpengaruh filter")
     md(f'<div class="ud"><div class="ud-top"><div class="crumb">Dashboard<span>/</span><b>{no} · {nama}</b>'
-       f'<span>·</span>langkah {IDX + 1} dari {len(HAL)}</div><div class="ud-chips">{chips}</div></div>'
-       f'<div class="ud-steps">{steps}</div></div>')
+       f'<span>·</span>halaman {IDX + 1} dari {len(HAL)}</div><div class="ud-chips">{chips}</div></div>'
+       f'<div class="ud-steps" style="grid-template-columns:repeat({len(HAL)},1fr)">{steps}</div></div>')
     if filtered:
         filter_bar()
 
@@ -588,6 +636,9 @@ def nav_bawah():
     if IDX > 0:
         p = HAL[IDX - 1]
         a.button(f"{p[1]} · {p[2]}", icon=":material/arrow_back:", on_click=go_to, args=(p[0],),
+                 width="stretch", key="nav_prev")
+    else:
+        a.button("Kenali data", icon=":material/arrow_back:", on_click=ke_tahap, args=("data",),
                  width="stretch", key="nav_prev")
     if IDX < len(HAL) - 1:
         n = HAL[IDX + 1]
@@ -604,27 +655,90 @@ def butuh_data():
 
 
 # =============================================================================
-# 01 · RINGKASAN PROYEK
+# PENGANTAR: kepala halaman & penunjuk tahap
 # =============================================================================
-def hal_ringkasan():
-    n, nt = len(df_all), int(df_all["Ada_Teks"].sum())
-    freq = hitung_kata(df_all.loc[df_all["Ada_Teks"], "Kata"])
-    kata1 = freq.most_common(1)[0][0]
-    n_kinerja = int(df_all["Isi_Kinerja"].sum())
+def kepala_pengantar(aktif):
+    idx = [t[0] for t in TAHAP].index(aktif)
+    langkah = ""
+    for i, (k, nm) in enumerate(TAHAP):
+        cls = "cur" if i == idx else ("done" if i < idx else "")
+        langkah += (f'<div class="s {cls}"><span class="n">{"✓" if i < idx else i + 1}</span><span class="l">{nm}</span></div>'
+                    + ('<div class="ln"></div>' if i < len(TAHAP) - 1 else ""))
+    md(f'<div class="ud ud-intro-top"><div class="ud-brand" style="margin:0"><div class="logo">{icon("phone", 20)}</div>'
+       f'<div><div class="n">Unboxing Data</div><div class="s">{KELOMPOK} · {MATA_KULIAH}</div></div></div>'
+       f'<div class="ud-flow">{langkah}</div></div>')
 
+
+def _foto_html(m):
+    path = (m.get("foto") or "").strip()
+    if path:
+        p = Path(path) if Path(path).is_absolute() else Path(__file__).parent / path
+        if p.exists():
+            import base64
+            mime = "image/png" if p.suffix.lower() == ".png" else "image/jpeg"
+            return f'<img src="data:{mime};base64,{base64.b64encode(p.read_bytes()).decode()}" alt="{esc(m["nama"])}">'
+    inisial = "".join(w[0] for w in m["nama"].split()[:2]).upper() or "?"
+    return esc(inisial)
+
+
+# =============================================================================
+# TAHAP 1 · TIM KAMI
+# =============================================================================
+def hal_tim():
+    kepala_pengantar("tim")
+    n = len(df_all)
+    md(f'<div class="ud ud-hero" style="text-align:center;max-width:820px;margin:34px auto 26px">'
+       f'<div class="ud-eyebrow">{KELOMPOK} · {MATA_KULIAH}</div>'
+       f'<div class="h">Tim di balik <span>Unboxing Data</span></div>'
+       f'<div class="ud-lead" style="margin:0 auto">Kami menganalisis <b>{fnum(n)} ulasan</b> iPhone 15 128GB Pink '
+       f'di Shopee untuk memahami apa yang benar-benar dipedulikan pembeli: siapa yang menulis ulasan, kapan, '
+       f'apa isinya, dan apakah panjang ulasan bisa diprediksi.</div></div>')
+    kartu = "".join(
+        f'<div class="ud-member"><div class="av">{_foto_html(m)}</div><div class="nm">{esc(m["nama"])}</div>'
+        f'<div class="nim">{esc(m["nim"])}</div><div class="role">{esc(m["peran"])}</div>'
+        f'<div class="task">{esc(m["tugas"])}</div></div>' for m in TIM)
+    kol = len(TIM) if len(TIM) <= 5 else int(np.ceil(len(TIM) / 2))
+    md(f'<div class="ud ud-team" style="--cols:{kol}">{kartu}</div>')
+    proyek = [("phone", "Objek", "Apple iPhone 15 128GB Pink"), ("store", "Platform", "Shopee Indonesia"),
+              ("calendar", "Periode ulasan", f"{tgl(df_all['Waktu_Ulasan'].min())} – {tgl(df_all['Waktu_Ulasan'].max())}"),
+              ("sliders", "Alat", "R (pembersihan & analisis) · Python Streamlit (dashboard)")]
+    md('<div class="ud ud-spec" style="margin-top:6px">' + "".join(
+        f'<div><div class="k">{icon(i, 13)}{k}</div><div class="d">{t}</div></div>' for i, k, t in proyek) + '</div>')
+    st.write("")
+    _, b, _ = st.columns([1, 1.1, 1])
+    b.button("Lanjut: kenali datanya", icon=":material/arrow_forward:", icon_position="right", type="primary",
+             on_click=ke_tahap, args=("data",), width="stretch", key="ke_data")
+
+
+# =============================================================================
+# TAHAP 2 · KENALI DATA  (seluruh data)
+# =============================================================================
+KAMUS = [("Waktu_Ulasan", "Tanggal", "Tanggal ulasan ditulis"),
+         ("Kinerja_Produk", "Teks", "Isian aspek kinerja produk (opsional)"),
+         ("Fitur_Terbaik", "Teks", "Isian aspek fitur terbaik (opsional)"),
+         ("Sepadan_Harga", "Teks", "Isian aspek kesepadanan harga (opsional)"),
+         ("Jumlah_Suka", "Angka", "Jumlah pengguna yang menyukai ulasan; kosong = 0"),
+         ("Ulasan_Clean", "Teks", "Teks ulasan setelah dibersihkan"),
+         ("Token_Ulasan", "Teks", "Ulasan dipecah menjadi token kata"),
+         ("Respon_Penjual", "Teks", "Balasan penjual terhadap ulasan")]
+
+
+def hal_kenali_data():
+    kepala_pengantar("data")
+    n, nt = len(df_all), int(df_all["Ada_Teks"].sum())
     left, right = st.columns([1.55, 1], gap="large")
     with left:
-        md(f'<div class="ud ud-hero"><div class="ud-eyebrow">01 · Ringkasan proyek</div>'
+        md(f'<div class="ud ud-hero" style="margin-top:22px"><div class="ud-eyebrow">Langkah 2 · Kenali data</div>'
            f'<div class="h">{fnum(n)} ulasan pembeli, <span>apa yang mereka pedulikan?</span></div>'
            f'<div class="ud-lead">Kami mengumpulkan ulasan iPhone 15 128GB Pink di Shopee yang ditulis antara '
-           f'<b>{tgl(df_all["Waktu_Ulasan"].min())}</b> dan <b>{tgl(df_all["Waktu_Ulasan"].max())}</b>, '
-           f'membersihkannya di R, lalu menganalisis <b>siapa</b> yang menulis, <b>kapan</b>, <b>apa isinya</b>, '
-           f'dan apakah <b>panjang ulasan bisa diprediksi</b>.</div></div>')
-        st.write("")
-        st.button("Mulai jelajahi data", icon=":material/arrow_forward:", icon_position="right", type="primary",
-                  on_click=go_to, args=("data",))
+           f'<b>{tgl(df_all["Waktu_Ulasan"].min())}</b> dan <b>{tgl(df_all["Waktu_Ulasan"].max())}</b>, lalu '
+           f'membersihkannya di R. Halaman ini menjelaskan <b>data apa yang dipakai</b> sebelum masuk ke analisis.</div></div>')
+        temuan(f"<span class='hl'>1.000</span> baris mentah menjadi <span class='hl'>{fnum(n)}</span> baris bersih "
+               f"setelah <span class='hl'>{1000 - n}</span> duplikat dihapus; seluruh <span class='hl'>{nt}</span> "
+               "ulasan berteks tetap utuh.")
     with right:
-        with card("meta", "Profil proyek", "Tujuan, objek, sumber, dan metode"):
+        md('<div style="height:22px"></div>')
+        with card("meta", "Profil data", "Tujuan, objek, sumber, dan metode"):
             md('<div class="ud" style="color:#4A4A55;line-height:1.6;font-size:.86rem;padding:6px 0 10px;'
                'border-bottom:1px solid #ECECF0;margin-bottom:10px"><b style="color:#D81B60">Tujuan:</b> memahami '
                'bagaimana konsumen menilai iPhone 15 Pink di Shopee, dan bagaimana aspek penilaian (kinerja, fitur, '
@@ -635,110 +749,105 @@ def hal_ringkasan():
                '<dt>Pengumpulan</dt><dd>Web scraping · Instant Data Scraper</dd>'
                '<dt>Unit observasi</dt><dd>1 baris = 1 ulasan</dd>'
                '<dt>Pengolahan</dt><dd>Pembersihan &amp; analisis di R</dd></dl>')
-    st.write("")
     kpis([
-        dict(label="Ulasan bersih", value=fnum(n), note="dari <b>1.000</b> baris hasil scraping", ic="message", accent=True),
+        dict(label="Ulasan bersih", value=fnum(n), note=f"dari <b>1.000</b> baris · <b>{1000 - n}</b> duplikat dihapus",
+             ic="message", accent=True),
         dict(label="Ulasan berisi teks", value=fnum(nt), note=f"<b>{fnum(nt / n * 100, 1)}%</b> dari seluruh ulasan", ic="text"),
+        dict(label="Variabel inti", value='20<span class="arr">→</span>8', note="setelah seleksi variabel", ic="columns"),
         dict(label="Median panjang ulasan", value=fnum(MEDIAN), unit="karakter", note="batas ulasan Detail dan Singkat", ic="ruler"),
-        dict(label="Variabel inti", value="8", note="diseleksi dari <b>20</b> variabel mentah", ic="columns"),
     ])
 
-    md('<div class="ud ud-eyebrow" style="margin:8px 0 10px">Tiga sorotan</div>')
-    md(f'<div class="ud ud-grid" style="--cols:3">'
-       f'<div class="ud-tile ud-find accent"><div class="v">{fnum(nt / n * 100, 1)}%</div><div class="h">menulis ulasan teks</div>'
-       f'<div class="d">Mayoritas pembeli tidak hanya memberi nilai, tetapi juga bercerita.</div></div>'
-       f'<div class="ud-tile ud-find"><div class="v">“{kata1}”</div><div class="h">kata paling sering</div>'
-       f'<div class="d">Rasa aman saat membeli online menjadi tema utama ulasan.</div></div>'
-       f'<div class="ud-tile ud-find"><div class="v">{n_kinerja}</div><div class="h">menilai aspek kinerja</div>'
-       f'<div class="d">Jauh lebih sering diisi daripada aspek fitur dan harga.</div></div></div>')
-
-    with card("cara", "Cara membaca dashboard", "Halaman disusun sebagai alur cerita: data → pola → isi → model → kesimpulan"):
-        tiles = [("filter", "Filter", "Persempit data", "Filter tanggal, tahun, dan kategori di bagian atas halaman 03, 04, 05, dan 08."),
-                 ("mouse", "Klik", "Jelajahi grafik", "Klik titik sebar, batang tahun, batang kata, atau topik untuk membaca dan memfilter."),
-                 ("sliders", "Simulasi", "Uji asumsi", "Geser ambang Detail, putar tren per tahun, dan coba kalkulator model."),
-                 ("search", "Sumber", "Cek ulasan asli", "Setiap angka dihitung langsung dari data bersih dan bisa ditelusuri di halaman 08.")]
-        md('<div class="ud ud-grid" style="--cols:4;margin:8px 0 4px">' + "".join(
-            f'<div class="ud-tile" style="padding:14px;background:#FAFAFB"><div class="k">{icon(i, 14)}{k}</div>'
-            f'<div class="h" style="font-size:.9rem">{h}</div><div class="d" style="font-size:.8rem">{d}</div></div>'
-            for i, k, h, d in tiles) + '</div>')
-    st.write("")
-    with st.expander("Kamus 8 variabel inti", icon=":material/menu_book:"):
-        rows = [("Waktu_Ulasan", "Tanggal", "Tanggal ulasan ditulis"),
-                ("Kinerja_Produk", "Teks", "Isian aspek kinerja produk (opsional)"),
-                ("Fitur_Terbaik", "Teks", "Isian aspek fitur terbaik (opsional)"),
-                ("Sepadan_Harga", "Teks", "Isian aspek kesepadanan harga (opsional)"),
-                ("Jumlah_Suka", "Angka", "Jumlah pengguna yang menyukai ulasan; kosong = 0"),
-                ("Ulasan_Clean", "Teks", "Teks ulasan setelah dibersihkan"),
-                ("Token_Ulasan", "Teks", "Ulasan dipecah menjadi token kata"),
-                ("Respon_Penjual", "Teks", "Balasan penjual terhadap ulasan")]
+    t1, t2, t3, t4 = st.tabs([":material/menu_book: Kamus variabel", ":material/table_rows: Contoh data",
+                              ":material/account_tree: Alur pembersihan", ":material/rule: Kelengkapan & seleksi"])
+    with t1:
+        terisi = {v: df_all[v].notna().mean() * 100 for v, _, _ in KAMUS}
         md('<div class="ud ud-tbl-wrap"><table class="ud-tbl"><thead><tr><th>Variabel</th><th>Tipe</th>'
-           '<th>Keterangan</th></tr></thead><tbody>' + "".join(
-               f'<tr><td class="mdl">{v}</td><td><span class="bdg">{t}</span></td><td>{k}</td></tr>' for v, t, k in rows)
-           + '</tbody></table></div>')
-
-
-# =============================================================================
-# 02 · DATA & PREPROCESSING  (seluruh data)
-# =============================================================================
-def hal_data():
-    judul("02", "Data & Preprocessing", "Dari data mentah ke data siap analisis",
-          "<b>Apa yang dianalisis:</b> bagaimana hasil scraping dibersihkan, berapa yang tersisa, dan seberapa "
-          "lengkap tiap variabel.")
-    n, nt = len(df_all), int(df_all["Ada_Teks"].sum())
-    temuan(f"<span class='hl'>1.000</span> baris mentah menjadi <span class='hl'>{fnum(n)}</span> baris bersih "
-           f"setelah <span class='hl'>{1000 - n}</span> duplikat dihapus; seluruh <span class='hl'>{nt}</span> "
-           "ulasan berteks tetap utuh.")
-    kpis([
-        dict(label="Baris data", value=f'1.000<span class="arr">→</span>{fnum(n)}', note="mentah → bersih", ic="database", accent=True),
-        dict(label="Variabel", value='20<span class="arr">→</span>8', note="setelah seleksi variabel", ic="columns"),
-        dict(label="Duplikat dihapus", value=str(1000 - n), note="seluruhnya ulasan tanpa teks", ic="trash"),
-        dict(label="Ulasan berteks", value=str(nt), note="tidak ada yang terhapus", ic="text"),
-    ])
-
-    with card("alur", "Alur pengolahan data", "Dikerjakan di R dengan readxl, dplyr, stringr, dan lubridate"):
+           '<th>Keterangan</th><th class="num">Terisi</th></tr></thead><tbody>' + "".join(
+               f'<tr><td class="mdl">{v}</td><td><span class="bdg">{t}</span></td><td>{k}</td>'
+               f'<td class="num">{fnum(terisi[v], 1)}%</td></tr>' for v, t, k in KAMUS) + '</tbody></table></div>')
+    with t2:
+        kol = ["Waktu_Ulasan", "Kinerja_Produk", "Fitur_Terbaik", "Sepadan_Harga", "Jumlah_Suka", "Ulasan_Clean"]
+        isi = ""
+        for r in df_all[kol].head(6).itertuples(index=False):
+            sel = []
+            for c_, v in zip(kol, r):
+                if pd.isna(v):
+                    sel.append('<td style="color:#B9B9C3">kosong</td>')
+                elif c_ == "Waktu_Ulasan":
+                    sel.append(f"<td class='dt'>{tgl(v)}</td>")
+                elif c_ == "Jumlah_Suka":
+                    sel.append(f"<td class='num'>{fnum(v)}</td>")
+                elif c_ == "Ulasan_Clean":
+                    sel.append(f"<td style='min-width:300px'><div class='clamp3' title='{esc(v)}'>{esc(v)}</div></td>")
+                else:
+                    sel.append(f"<td>{esc(v)}</td>")
+            isi += "<tr>" + "".join(sel) + "</tr>"
+        md('<div class="ud" style="font-size:.82rem;color:#80808C;margin:2px 0 8px">Enam baris pertama data bersih '
+           '(Token_Ulasan dan Respon_Penjual tidak ditampilkan). Sel “kosong” berarti pembeli tidak mengisinya.</div>')
+        md('<div class="ud ud-tbl-wrap"><table class="ud-tbl"><thead><tr><th>Waktu_Ulasan</th><th>Kinerja_Produk</th>'
+           '<th>Fitur_Terbaik</th><th>Sepadan_Harga</th><th class="num">Jumlah_Suka</th><th>Ulasan_Clean</th></tr>'
+           f'</thead><tbody>{isi}</tbody></table></div>')
+    with t3:
         langkah = [("1", "Scraping", "1.000 ulasan × 20 variabel dari Shopee"),
                    ("2", "Pisah aspek", "Label &amp; nilai aspek menjadi 3 kolom: kinerja, fitur, harga"),
                    ("3", "Waktu &amp; suka", "Tanggal diseragamkan; “5,7RB” jadi angka; “Membantu?” jadi kosong"),
                    ("4", "Bersihkan teks", "Hapus emoji, simbol, spasi berlebih; buat token kata"),
                    ("5", "Hapus duplikat", "70 baris ganda dibuang dengan distinct()"),
                    ("✓", "Data bersih", f"{n} baris × 8 variabel siap dianalisis")]
+        md('<div class="ud" style="font-size:.82rem;color:#80808C;margin:2px 0 4px">Dikerjakan di R dengan readxl, '
+           'dplyr, stringr, dan lubridate</div>')
         md('<div class="ud ud-pipe">' + "".join(
             f'<div class="st{" res" if no == "✓" else ""}"><div class="no">{no}</div><div class="t">{t}</div>'
             f'<div class="d">{d}</div></div>' for no, t, d in langkah) + '</div>')
+    with t4:
+        a, b = st.columns([1.35, 1], gap="medium")
+        with a:
+            with card("lengkap", "Kelengkapan tiap variabel", "Persentase baris kosong pada data bersih",
+                      badge_txt="Sorotan: > 50% kosong"):
+                cols = ["Fitur_Terbaik", "Sepadan_Harga", "Jumlah_Suka", "Kinerja_Produk", "Ulasan_Clean", "Waktu_Ulasan"]
+                miss = (df_all[cols].isna().mean() * 100)
+                fig = go.Figure(go.Bar(
+                    x=miss.values, y=miss.index, orientation="h", cliponaxis=False,
+                    marker_color=[BRAND if v > 50 else SOFT for v in miss.values],
+                    text=[f"{fnum(v, 1)}%" for v in miss.values], textposition="outside",
+                    textfont=dict(color=INK, size=12), hovertemplate="%{y}: %{x:.1f}% kosong<extra></extra>"))
+                fig.update_xaxes(range=[0, 112], visible=False)
+                fig.update_yaxes(autorange="reversed", tickfont=dict(color=INK2, size=12))
+                show(style(fig, 270, hbar=True))
+        with b:
+            with card("seleksi", "Seleksi variabel", "Metode filtering · uji Chi-Square · kriteria p-value < 0,05"):
+                keep = [v for v, _, _ in KAMUS]
+                drop = ["URL & foto profil", "Username", "Label aspek 1–3", "Foto & video ulasan", "Durasi video"]
+                md(f'<div class="ud" style="padding:6px 0 4px"><div style="display:flex;align-items:baseline;gap:8px">'
+                   f'<span class="ud-big" style="font-size:2rem">8</span><b style="color:#1F1F24">dipertahankan</b></div>'
+                   f'<div class="ud-tags">{"".join(f"<span>{v}</span>" for v in keep)}</div>'
+                   f'<div style="display:flex;align-items:baseline;gap:8px;margin-top:18px">'
+                   f'<span class="ud-big" style="font-size:2rem;color:#80808C">12</span><b style="color:#1F1F24">dihapus</b></div>'
+                   f'<div class="ud-tags gray">{"".join(f"<span>{esc(v)}</span>" for v in drop)}</div></div>')
     st.write("")
-
-    a, b = st.columns([1.35, 1], gap="medium")
-    with a:
-        with card("lengkap", "Kelengkapan tiap variabel", "Persentase baris kosong pada data bersih",
-                  badge_txt="Sorotan: > 50% kosong"):
-            cols = ["Fitur_Terbaik", "Sepadan_Harga", "Jumlah_Suka", "Kinerja_Produk", "Ulasan_Clean", "Waktu_Ulasan"]
-            miss = (df_all[cols].isna().mean() * 100)
-            fig = go.Figure(go.Bar(
-                x=miss.values, y=miss.index, orientation="h", cliponaxis=False,
-                marker_color=[BRAND if v > 50 else SOFT for v in miss.values],
-                text=[f"{fnum(v, 1)}%" for v in miss.values], textposition="outside",
-                textfont=dict(color=INK, size=12), hovertemplate="%{y}: %{x:.1f}% kosong<extra></extra>"))
-            fig.update_xaxes(range=[0, 112], visible=False)
-            fig.update_yaxes(autorange="reversed", tickfont=dict(color=INK2, size=12))
-            show(style(fig, 290, hbar=True))
-    with b:
-        with card("seleksi", "Seleksi variabel", "Metode filtering · uji Chi-Square · kriteria p-value < 0,05"):
-            keep = ["Waktu_Ulasan", "Kinerja_Produk", "Fitur_Terbaik", "Sepadan_Harga", "Jumlah_Suka",
-                    "Ulasan_Clean", "Token_Ulasan", "Respon_Penjual"]
-            drop = ["URL & foto profil", "Username", "Label aspek 1–3", "Foto & video ulasan", "Durasi video"]
-            md(f'<div class="ud" style="padding:6px 0 4px"><div style="display:flex;align-items:baseline;gap:8px">'
-               f'<span class="ud-big" style="font-size:2rem">8</span><b style="color:#1F1F24">dipertahankan</b></div>'
-               f'<div class="ud-tags">{"".join(f"<span>{v}</span>" for v in keep)}</div>'
-               f'<div style="display:flex;align-items:baseline;gap:8px;margin-top:18px">'
-               f'<span class="ud-big" style="font-size:2rem;color:#80808C">12</span><b style="color:#1F1F24">dihapus</b></div>'
-               f'<div class="ud-tags gray">{"".join(f"<span>{esc(v)}</span>" for v in drop)}</div></div>')
     insight("Aspek fitur dan harga hampir selalu kosong, jadi analisis aspek lebih bertumpu pada aspek kinerja. "
             "Kosong pada <b>Jumlah_Suka</b> berarti ulasan belum disukai siapa pun dan dibaca sebagai 0. "
             "<b>Token_Ulasan</b> identik dengan Ulasan_Clean; <b>Respon_Penjual</b> tidak dimuat di dashboard.")
 
+    with card("cara", "Sebelum masuk: cara membaca dashboard",
+              "Dashboard berisi 6 halaman analisis yang disusun sebagai alur cerita: pola → isi → model → kesimpulan"):
+        tiles = [("filter", "Filter", "Persempit data", "Filter tanggal, tahun, dan kategori ada di bagian atas halaman 01, 02, 03, dan 06."),
+                 ("mouse", "Klik", "Jelajahi grafik", "Klik titik sebar, batang tahun, batang kata, atau topik untuk membaca dan memfilter."),
+                 ("sliders", "Simulasi", "Uji asumsi", "Geser ambang Detail, putar tren per tahun, dan coba kalkulator model."),
+                 ("search", "Sumber", "Cek ulasan asli", "Setiap angka dihitung langsung dari data bersih dan bisa ditelusuri di halaman Cari Ulasan.")]
+        md('<div class="ud ud-grid" style="--cols:4;margin:8px 0 4px">' + "".join(
+            f'<div class="ud-tile" style="padding:14px;background:#FAFAFB"><div class="k">{icon(i, 14)}{k}</div>'
+            f'<div class="h" style="font-size:.9rem">{h}</div><div class="d" style="font-size:.8rem">{d}</div></div>'
+            for i, k, h, d in tiles) + '</div>')
+    st.write("")
+    a, _, b = st.columns([1, 1.2, 1])
+    a.button("Tim kami", icon=":material/arrow_back:", on_click=ke_tahap, args=("tim",), width="stretch", key="ke_tim")
+    b.button("Masuk ke dashboard analisis", icon=":material/arrow_forward:", icon_position="right", type="primary",
+             on_click=go_to, args=(ss.halaman,), width="stretch", key="ke_dashboard")
+
 
 # =============================================================================
-# 03 · OVERVIEW  (terfilter)
+# 01 · OVERVIEW  (terfilter)
 # =============================================================================
 def grafik_tren(d, mode, sorot=None):
     g = d.groupby("Bulan").agg(n=("Kategori", "size"),
@@ -770,7 +879,7 @@ def grafik_tren(d, mode, sorot=None):
 
 
 def hal_overview():
-    judul("03", "Overview", "Siapa yang menulis ulasan, dan kapan?",
+    judul("01", "Overview", "Siapa yang menulis ulasan, dan kapan?",
           "<b>Apa yang dianalisis:</b> volume ulasan, proporsi pembeli yang menulis teks, dan pola waktu ulasan "
           "sesuai filter yang dipilih.")
     butuh_data()
@@ -832,7 +941,7 @@ def hal_overview():
 
 
 # =============================================================================
-# 04 · WAKTU & PANJANG  (terfilter)
+# 02 · WAKTU & PANJANG  (terfilter)
 # =============================================================================
 def tabel_ulasan(d, kata=None, clamp=False):
     rows = ""
@@ -883,7 +992,7 @@ def stacked_h(ct, key=None, h=240, on_select=None):
 
 
 def hal_waktu():
-    judul("04", "Waktu & Panjang", "Apakah ulasan makin singkat, dan apakah yang panjang lebih disukai?",
+    judul("02", "Waktu & Panjang", "Apakah ulasan makin singkat, dan apakah yang panjang lebih disukai?",
           "<b>Apa yang dianalisis:</b> komposisi ulasan Detail, Singkat, dan Tanpa teks dari waktu ke waktu, "
           "serta hubungan panjang ulasan dengan jumlah suka.")
 
@@ -992,13 +1101,13 @@ def hal_waktu():
             "sebab-akibat.</b>", title=f"Korelasi Spearman ρ = {fnum(rho, 2)} (n = {len(m)})")
 
     with card("top_suka", "Ulasan paling banyak disukai",
-              "Perhatikan tanggalnya: sebagian besar dari masa awal rilis · teks lengkap ada di halaman 08",
+              "Perhatikan tanggalnya: sebagian besar dari masa awal rilis · teks lengkap ada di halaman Cari Ulasan",
               badge_txt="Top 6"):
         tabel_ulasan(dft.sort_values("Suka", ascending=False).head(6), clamp=True)
 
 
 # =============================================================================
-# 05 · ISI ULASAN  (terfilter)
+# 03 · ISI ULASAN  (terfilter)
 # =============================================================================
 
 
@@ -1066,7 +1175,7 @@ def _klik_kata():
 
 
 def hal_isi():
-    judul("05", "Isi Ulasan", "Apa yang paling sering dibicarakan pembeli?",
+    judul("03", "Isi Ulasan", "Apa yang paling sering dibicarakan pembeli?",
           "<b>Apa yang dianalisis:</b> frekuensi kata setelah stopwords dibuang, topik yang dibahas, tren kata "
           "tertentu, dan aspek penilaian yang diisi pembeli.")
     butuh_data()
@@ -1235,7 +1344,7 @@ def hal_isi():
 
 
 # =============================================================================
-# 06 · MODEL PREDIKSI  (seluruh data, ambang = median)
+# 04 · MODEL PREDIKSI  (seluruh data, ambang = median)
 # =============================================================================
 FITUR = ["Isi_Kinerja", "Isi_Fitur", "Isi_Harga", "Th_2024", "Th_2025", "Th_2026"]
 NAMA_FITUR = ["Isi aspek kinerja", "Isi aspek fitur", "Isi aspek harga",
@@ -1292,7 +1401,7 @@ def plot_cm(cm, judul_cm, key):
 
 
 def hal_model():
-    judul("06", "Model Prediksi", "Bisakah panjang ulasan diprediksi?",
+    judul("04", "Model Prediksi", "Bisakah panjang ulasan diprediksi?",
           "<b>Apa yang dianalisis:</b> klasifikasi ulasan berteks menjadi Detail atau Singkat berdasarkan aspek "
           "yang diisi dan tahun ulasan. Model dilatih sekali dengan ambang = median data dan tidak terpengaruh filter.")
     M = latih_model()
@@ -1382,10 +1491,10 @@ def hal_model():
 
 
 # =============================================================================
-# 07 · INSIGHT & REKOMENDASI  (seluruh data)
+# 05 · INSIGHT & REKOMENDASI  (seluruh data)
 # =============================================================================
 def hal_insight():
-    judul("07", "Insight & Rekomendasi", "Enam temuan utama dan apa yang perlu dilakukan",
+    judul("05", "Insight & Rekomendasi", "Enam temuan utama dan apa yang perlu dilakukan",
           "Rangkuman dari seluruh analisis, disusun dari temuan ke tindakan.")
     d = df_all.copy()
     d["Kategori"] = kategori(d, MEDIAN)
@@ -1398,23 +1507,23 @@ def hal_insight():
     M = latih_model()
     find = [
         (f"{fnum(nt / n * 100, 1)}%", "Mayoritas mau bercerita",
-         f"{nt} dari {n} pembeli menulis ulasan teks, bukan sekadar memberi penilaian.", True, "03"),
+         f"{nt} dari {n} pembeli menulis ulasan teks, bukan sekadar memberi penilaian.", True, "01"),
         (f"“{kata}”", "Rasa aman nomor satu",
          f"Kata terbanyak ({jml}×), disusul “alhamdulillah” dan “beli”: pembeli menyoroti pengiriman, kondisi "
-         "barang, dan keaslian.", False, "05"),
+         "barang, dan keaslian.", False, "03"),
         (f"{asp['Kinerja']}<small>vs</small>{asp['Harga']}", "Kinerja paling dinilai",
-         f"Aspek harga ({asp['Harga']}) dan fitur ({asp['Fitur']}) jarang diisi pembeli.", False, "03"),
+         f"Aspek harga ({asp['Harga']}) dan fitur ({asp['Fitur']}) jarang diisi pembeli.", False, "01"),
         (f"{fnum(pdet.iloc[0], 1)}%<small>→</small>{fnum(pdet.iloc[-1], 1)}%",
          f"Ulasan Detail makin jarang ({pdet.index[0]} → {pdet.index[-1]})",
          f"Persentase dihitung dari ulasan berteks. Pembeli awal ({pdet.index[0]}) menulis lebih panjang; ulasan "
-         "populer juga berasal dari masa awal rilis.", False, "03–04"),
+         "populer juga berasal dari masa awal rilis.", False, "01–02"),
         (f"{fnum(d.loc[isi, 'Ada_Teks'].mean() * 100, 1)}%<small>vs</small>{fnum(d.loc[~isi, 'Ada_Teks'].mean() * 100, 1)}%",
          "Pengisi aspek lebih rajin menulis",
          "Pembeli yang mengisi aspek jauh lebih sering menulis teks; soal panjang tulisan, bedanya jauh lebih kecil.",
-         False, "05"),
+         False, "03"),
         (f"{fnum(M['skor_lr']['Akurasi'], 1)}%", "Panjang ulasan sulit ditebak",
          f"Akurasi model hanya sedikit di atas tebakan mayoritas ({fnum(M['mayoritas'], 1)}%): aspek dan tahun bukan "
-         "penentu panjang ulasan.", False, "06"),
+         "penentu panjang ulasan.", False, "04"),
     ]
     md('<div class="ud ud-grid" style="--cols:3">' + "".join(
         f'<div class="ud-tile ud-find{" accent" if acc else ""}"><div class="top"><span class="no">{i + 1:02d}</span>'
@@ -1457,14 +1566,14 @@ def hal_insight():
 
 
 # =============================================================================
-# 08 · CARI ULASAN  (terfilter)
+# 06 · CARI ULASAN  (terfilter)
 # =============================================================================
 def _reset_hal():
     ss.hal_cari = 1
 
 
 def hal_cari():
-    judul("08", "Lampiran", "Cari ulasan asli",
+    judul("06", "Lampiran", "Cari ulasan asli",
           "Telusuri teks ulasan berdasarkan kata kunci. Filter di sidebar tetap berlaku.")
     butuh_data()
     with card("cari"):
@@ -1508,9 +1617,14 @@ def hal_cari():
 # =============================================================================
 # RENDER
 # =============================================================================
-topbar()
-{
-    "ringkasan": hal_ringkasan, "data": hal_data, "overview": hal_overview, "waktu": hal_waktu,
-    "isi": hal_isi, "model": hal_model, "insight": hal_insight, "cari": hal_cari,
-}[ss.nav]()
-nav_bawah()
+if ss.tahap == "tim":
+    hal_tim()
+elif ss.tahap == "data":
+    hal_kenali_data()
+else:
+    topbar()
+    {
+        "overview": hal_overview, "waktu": hal_waktu, "isi": hal_isi,
+        "model": hal_model, "insight": hal_insight, "cari": hal_cari,
+    }[HAL[IDX][0]]()
+    nav_bawah()
