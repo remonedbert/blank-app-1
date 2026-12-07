@@ -27,7 +27,7 @@ st.set_page_config(
     page_title="Unboxing Data · Dashboard Ulasan",
     page_icon="📱",
     layout="wide",
-    initial_sidebar_state="expanded",
+    initial_sidebar_state="auto",
 )
 ss = st.session_state
 
@@ -110,233 +110,89 @@ ICONS = {
     "sliders": '<path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/>',
 }
 
-# Foto produk Apple iPhone 15 Pink, katalog Digimap Indonesia.
-FOTO_PRODUK = (
-    "data:image/jpeg;base64,"
-    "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"
-    "ef68f//Z"
-)
+
+def ilustrasi_iphone_html():
+    """
+    Memuat foto produk beresolusi tinggi jika tersedia di folder proyek
+    (mis. assets/iphone15_pink.png atau iphone15_pink.jpg).
+    Jika tidak ada, merender ilustrasi vektor SVG iPhone 15 Pink yang 100% tajam di semua layar.
+    """
+    base = Path(__file__).parent
+    for kandidat in [
+        base / "assets" / "iphone15_pink.png",
+        base / "assets" / "iphone15_pink.jpg",
+        base / "assets" / "iphone15_pink.webp",
+        base / "iphone15_pink.png",
+        base / "iphone15_pink.jpg",
+    ]:
+        if kandidat.exists():
+            ext = kandidat.suffix.lower().lstrip(".")
+            mime = "image/jpeg" if ext in ("jpg", "jpeg") else f"image/{ext}"
+            b64 = base64.b64encode(kandidat.read_bytes()).decode()
+            return (
+                f'<img class="iphone-photo" src="data:{mime};base64,{b64}" '
+                f'alt="Apple iPhone 15 128GB Pink">'
+            )
+
+    # Fallback: Ilustrasi vektor SVG tajam (tampak belakang + tampak depan iPhone 15 Pink)
+    return """
+    <svg class="iphone-svg" viewBox="0 0 320 280" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Ilustrasi Apple iPhone 15 Pink">
+      <defs>
+        <linearGradient id="ipPinkBack" x1="40" y1="20" x2="180" y2="250" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stop-color="#FCE4EC"/>
+          <stop offset="55%" stop-color="#F8BBD0"/>
+          <stop offset="100%" stop-color="#F48FB1"/>
+        </linearGradient>
+        <linearGradient id="ipPinkFrame" x1="35" y1="15" x2="185" y2="255" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stop-color="#F48FB1"/>
+          <stop offset="100%" stop-color="#D81B60"/>
+        </linearGradient>
+        <linearGradient id="ipScreenGrad" x1="155" y1="45" x2="275" y2="255" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stop-color="#FFF0F5"/>
+          <stop offset="45%" stop-color="#F8BBD0"/>
+          <stop offset="100%" stop-color="#EC407A"/>
+        </linearGradient>
+        <filter id="ipShadow" x="15" y="10" width="290" height="265" filterUnits="userSpaceOnUse">
+          <feDropShadow dx="0" dy="10" stdDeviation="8" flood-color="#9C0F4C" flood-opacity="0.16"/>
+        </filter>
+      </defs>
+      <g filter="url(#ipShadow)">
+        <!-- Bodi Belakang (kiri, sedikit miring) -->
+        <g transform="translate(38, 22) rotate(-6)">
+          <rect x="0" y="0" width="124" height="232" rx="26" fill="url(#ipPinkBack)" stroke="url(#ipPinkFrame)" stroke-width="3.5"/>
+          <!-- Modul Kamera Diagonal khas iPhone 15 -->
+          <rect x="12" y="12" width="54" height="54" rx="15" fill="#F9C6D7" stroke="#F06292" stroke-width="1.2"/>
+          <!-- Lensa Atas Kiri -->
+          <circle cx="27" cy="27" r="10.5" fill="#2A2A33" stroke="#E91E63" stroke-width="1.5"/>
+          <circle cx="27" cy="27" r="5" fill="#141418"/>
+          <circle cx="24.5" cy="24.5" r="1.8" fill="#FFFFFF" fill-opacity="0.7"/>
+          <!-- Lensa Bawah Kanan -->
+          <circle cx="50" cy="50" r="10.5" fill="#2A2A33" stroke="#E91E63" stroke-width="1.5"/>
+          <circle cx="50" cy="50" r="5" fill="#141418"/>
+          <circle cx="47.5" cy="47.5" r="1.8" fill="#FFFFFF" fill-opacity="0.7"/>
+          <!-- Flash & Mic -->
+          <circle cx="50" cy="24" r="3.5" fill="#FFF9C4" stroke="#E0E0E0" stroke-width="0.8"/>
+          <circle cx="50" cy="36" r="1.8" fill="#80808C"/>
+          <!-- Logo ikonik di tengah -->
+          <circle cx="62" cy="118" r="11" fill="#F06292" fill-opacity="0.35"/>
+        </g>
+
+        <!-- Bodi Depan / Layar (kanan, tegak sedikit miring) -->
+        <g transform="translate(148, 34) rotate(5)">
+          <rect x="0" y="0" width="118" height="224" rx="25" fill="#1F1F24" stroke="url(#ipPinkFrame)" stroke-width="3"/>
+          <rect x="5" y="5" width="108" height="214" rx="20" fill="url(#ipScreenGrad)"/>
+          <!-- Gelombang estetis pada wallpaper -->
+          <path d="M5 135 Q 58 95, 113 130 L 113 219 L 5 219 Z" fill="#D81B60" fill-opacity="0.22"/>
+          <path d="M5 165 Q 65 135, 113 160 L 113 219 L 5 219 Z" fill="#9C0F4C" fill-opacity="0.25"/>
+          <!-- Dynamic Island -->
+          <rect x="41" y="12" width="36" height="10" rx="5" fill="#141418"/>
+          <circle cx="69" cy="17" r="2.2" fill="#2C3E50"/>
+          <!-- Home indicator -->
+          <rect x="40" y="209" width="38" height="3.2" rx="1.6" fill="#1F1F24" fill-opacity="0.45"/>
+        </g>
+      </g>
+    </svg>
+    """
 
 
 def icon(name, size=18):
@@ -415,20 +271,32 @@ section[data-testid="stSidebar"] [data-testid="stButton"] button {justify-conten
 .ud-flow .s.done .n {background:var(--pale);color:#9C0F4C;}
 .ud-flow .ln {width:22px;height:1px;background:var(--line);}
 
-/* Sampul produk */
-.ud-cover {display:grid;grid-template-columns:minmax(0,1fr) 31%;position:relative;overflow:hidden;border:1px solid var(--line);border-radius:20px;background:white;isolation:isolate;}
+/* Sampul produk & visual iPhone tajam */
+.ud-cover {display:grid;grid-template-columns:minmax(0,1fr) 32%;position:relative;overflow:hidden;border:1px solid var(--line);border-radius:20px;background:white;isolation:isolate;}
 .ud-cover .copy {display:flex;flex-direction:column;align-items:flex-start;justify-content:center;padding:23px clamp(18px,2.2vw,32px);position:relative;z-index:1;}
 .ud-kicker {display:flex;gap:8px;align-items:center;color:#9C0F4C;}
 .ud-kicker .line {width:22px;height:2px;background:var(--brand);}
 .ud-cover h1 {color:var(--ink);font-size:clamp(2.15rem,3.35vw,3.65rem);font-weight:800;line-height:1.08;letter-spacing:-.055em;margin:7px 0 9px;}
 .ud-cover h1 em {font-family:'Instrument Serif','Source Serif','Source Serif Pro',Georgia,'Times New Roman',serif;font-weight:400;color:var(--brand);letter-spacing:-.06em;}
 .ud-cover .desc {color:var(--ink2);font-size:.89rem;line-height:1.6;max-width:64ch;}
-.ud-shot {position:relative;min-height:148px;overflow:hidden;isolation:isolate;clip-path:polygon(11% 0,100% 0,100% 100%,0 100%);
-    background:repeating-radial-gradient(circle at 57% 65%,transparent 0 34px,rgba(216,27,96,.12) 34px 35px,transparent 35px 58px),var(--pale);}
-.ud-shot img {position:absolute;display:block;max-width:none!important;width:260px;height:auto;left:52%;top:48%;transform:translate(-50%,-47%) rotate(-9deg);mix-blend-mode:multiply;}
+.ud-shot {
+    position:relative;min-height:165px;overflow:hidden;isolation:isolate;
+    display:grid;place-items:center;
+    clip-path:polygon(10% 0,100% 0,100% 100%,0 100%);
+    background:repeating-radial-gradient(circle at 57% 65%,transparent 0 34px,rgba(216,27,96,.10) 34px 35px,transparent 35px 58px),var(--pale);
+}
+.ud-shot .iphone-svg {
+    width:230px;height:auto;max-width:85%;margin-left:14px;
+    transition:transform .3s ease;
+}
+.ud-shot .iphone-photo {
+    width:230px;height:auto;max-width:85%;max-height:175px;object-fit:contain;margin-left:14px;
+    image-rendering:-webkit-optimize-contrast;
+}
 .ud-cover.intro .copy {padding-block:32px;}
-.ud-cover.intro .ud-shot {min-height:188px;}
-.ud-cover.intro .ud-shot img {width:316px;}
+.ud-cover.intro .ud-shot {min-height:210px;}
+.ud-cover.intro .ud-shot .iphone-svg {width:265px;}
+.ud-cover.intro .ud-shot .iphone-photo {width:265px;max-height:200px;}
 
 /* Kartu untuk angka dan grafik */
 div[class*="st-key-card_"] {background:white;border:1px solid var(--line);border-radius:16px;padding:17px 20px 13px;min-width:0;}
@@ -486,8 +354,8 @@ div[class*="st-key-card_"] {background:white;border:1px solid var(--line);border
     .block-container,[data-testid="stMainBlockContainer"] {padding:3.6rem 1rem 2.4rem;}
     .ud-cover .copy {padding:18px;}
     .ud-cover.intro .copy {padding:21px 18px;}
-    .ud-cover .ud-shot img {width:210px;}
-    .ud-cover .ud-shot {min-height:135px;}
+    .ud-cover .ud-shot .iphone-svg,.ud-cover .ud-shot .iphone-photo {width:175px;}
+    .ud-cover .ud-shot {min-height:145px;}
     .ud-intro-top {gap:10px;}
     .ud-cover h1 {font-size:clamp(1.8rem,5.9vw,2.6rem);}
     .ud-flow {gap:6px;} .ud-flow .ln {width:12px;}
@@ -495,9 +363,9 @@ div[class*="st-key-card_"] {background:white;border:1px solid var(--line);border
     .ud-top {gap:8px;}
 }
 @media (max-width:520px) {
-    .ud-cover {grid-template-columns:minmax(0,1fr) 23%;border-radius:14px;}
+    .ud-cover {grid-template-columns:minmax(0,1fr) 26%;border-radius:14px;}
     .ud-cover .copy {padding:16px 10px 16px 14px;}
-    .ud-cover .ud-shot img {width:180px;left:81%;}
+    .ud-cover .ud-shot .iphone-svg,.ud-cover .ud-shot .iphone-photo {width:120px;margin-left:8px;}
     .ud-cover .desc {font-size:.78rem;line-height:1.45;}
     .ud-kpis {gap:8px;}
     .ud-kpi {border-radius:11px;padding:11px;}
@@ -728,11 +596,11 @@ def badge(kat):
 
 def sampul(konteks, judul_html, deskripsi, intro=False):
     kelas = " intro" if intro else ""
+    visual = ilustrasi_iphone_html()
     md(
         f'<section class="ud ud-cover{kelas}"><div class="copy"><div class="ud-kicker"><span class="line"></span>'
         f'{esc(konteks)}</div><h1>{judul_html}</h1><p class="desc">{deskripsi}</p></div>'
-        f'<div class="ud-shot"><img src="{FOTO_PRODUK}" alt="iPhone 15 Pink, tampak depan dan belakang" '
-        f'title="Foto produk · Digimap Indonesia"></div></section>'
+        f'<div class="ud-shot">{visual}</div></section>'
     )
 
 
@@ -968,34 +836,14 @@ def _sync(k):
     ss[k] = ss["_" + k]
 
 
-# Sidebar selalu aktif agar pembaca bisa melompat langsung ke bagian mana pun saat presentasi
-with st.sidebar:
-    md(
-        f'<div class="ud ud-brand"><div class="logo">{icon("box", 23)}</div><div><div class="n">Unboxing Data</div>'
-        f'<div class="s">{MATA_KULIAH}<br>{KELOMPOK}</div></div></div>'
-    )
-    md('<div class="ud ud-side-lbl">Pengantar</div>')
-    st.button(
-        "1 · Tim kami",
-        icon=":material/groups:",
-        type="primary" if ss.tahap == "tim" else "secondary",
-        on_click=ke_tahap,
-        args=("tim",),
-        width="stretch",
-        key="sb_tim",
-    )
-    st.button(
-        "2 · Kenali data",
-        icon=":material/dataset:",
-        type="primary" if ss.tahap == "data" else "secondary",
-        on_click=ke_tahap,
-        args=("data",),
-        width="stretch",
-        key="sb_data",
-    )
-    st.divider()
-    md('<div class="ud ud-side-lbl">3 · Dashboard analisis</div>')
-    if ss.tahap == "dashboard":
+# Sidebar HANYA dirender saat pengguna sudah masuk ke tahap Dashboard
+if ss.tahap == "dashboard":
+    with st.sidebar:
+        md(
+            f'<div class="ud ud-brand"><div class="logo">{icon("box", 23)}</div><div><div class="n">Unboxing Data</div>'
+            f'<div class="s">{MATA_KULIAH}<br>{KELOMPOK}</div></div></div>'
+        )
+        md('<div class="ud ud-side-lbl">Analisis ulasan</div>')
         ss._nav = ss.halaman
         st.radio(
             "Navigasi",
@@ -1005,21 +853,31 @@ with st.sidebar:
             label_visibility="collapsed",
             format_func=lambda k: f"{INFO[k][3]}  {INFO[k][1]} · {INFO[k][2]}",
         )
-    else:
-        for k in KEYS:
-            st.button(
-                f"{INFO[k][1]} · {INFO[k][2]}",
-                icon=INFO[k][3],
-                on_click=go_to,
-                args=(k,),
-                width="stretch",
-                key=f"sb_jump_{k}",
-            )
-    md(
-        f'<div class="ud ud-side-context">{icon("ruler", 19)}<div><small>Ambang kategori Detail</small>'
-        f'<b>{ss.ambang} karakter</b></div></div>'
-    )
-    md('<div class="ud ud-side-foot">Atur ambang di menu 02 · Waktu &amp; Panjang.</div>')
+        st.divider()
+        md('<div class="ud ud-side-lbl">Tentang proyek</div>')
+        st.button("Tim kami", icon=":material/groups:", on_click=ke_tahap, args=("tim",), width="stretch", key="sb_tim")
+        st.button(
+            "Kenali data",
+            icon=":material/dataset:",
+            on_click=ke_tahap,
+            args=("data",),
+            width="stretch",
+            key="sb_data",
+        )
+        md(
+            f'<div class="ud ud-side-context">{icon("ruler", 19)}<div><small>Ambang kategori Detail</small>'
+            f'<b>{ss.ambang} karakter</b></div></div>'
+        )
+        md('<div class="ud ud-side-foot">Atur ambang di menu Waktu &amp; Panjang.</div>')
+else:
+    # Sembunyikan tombol collapse sidebar bawaan Streamlit di halaman 1 & 2 agar tidak ada panel kosong di kiri
+    st.html("""
+    <style>
+    [data-testid="stSidebar"], [data-testid="collapsedControl"], [data-testid="stSidebarCollapsedControl"] {
+        display: none !important;
+    }
+    </style>
+    """)
 
 _a, _b = ss.f_dari or DMIN, ss.f_sampai or DMAX
 if _a > _b:
@@ -1497,7 +1355,6 @@ def grafik_tren(d, mode, sorot=None):
         )
     )
 
-    # Anotasi konteks kalender belanja / rilis produk jika bulan tersebut ada di sumbu X
     momen_konteks = {
         "Okt 23": "Rilis resmi ID",
         "Nov 23": "Promo 11.11",
