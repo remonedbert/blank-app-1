@@ -1253,7 +1253,7 @@ def grafik_tren(d, mode, sorot=None):
 def hal_overview():
     sampul(
         "Shopee Indonesia · 128 GB", 'Ulasan iPhone 15 <em>Pink</em>',
-        "Berapa banyak pembeli yang menulis teks, dan kapan ulasan paling ramai?",
+        "Berapa banyak pembeli yang menulis teks dan kapan ulasan paling ramai?",
     )
     filter_bar()
     butuh_data()
@@ -1317,7 +1317,7 @@ def hal_overview():
         temuan(f"Dari <span class='hl'>{fnum(n)}</span> ulasan, <span class='hl'>{fnum(nt / n * 100, 1)}%</span> "
                f"menulis teks. Bulan tersibuk adalah <span class='hl'>{BULAN[puncak.month - 1]} {puncak.year}</span> "
                f"dengan <span class='hl'>{npuncak}</span> ulasan.")
-    insight("Sebagian besar pembeli mau menulis ulasan, jadi teks ulasan cukup kaya untuk dianalisis. Lonjakan "
+    insight("Sebagian besar pembeli mau menulis ulasan sehingga teks ulasan cukup kaya untuk dianalisis. Lonjakan "
             "ulasan pada bulan tertentu kemungkinan terkait periode promo atau penjualan besar, bukan perubahan "
             "produk. Aspek kinerja jauh lebih sering diisi daripada fitur dan harga.")
 
@@ -1373,7 +1373,7 @@ def stacked_h(ct, key=None, h=240, on_select=None):
 
 
 def hal_waktu():
-    judul("02", "Waktu & Panjang", "Apakah ulasan makin singkat, dan apakah yang panjang lebih disukai?",
+    judul("02", "Waktu & Panjang", "Apakah ulasan singkat atau ulasan panjang yang lebih disukai?",
           "<b>Apa yang dianalisis:</b> komposisi ulasan Detail, Singkat, dan Tanpa teks dari waktu ke waktu, "
           "serta hubungan panjang ulasan dengan jumlah suka.")
 
@@ -1783,8 +1783,8 @@ def plot_cm(cm, judul_cm, key):
 
 def hal_model():
     judul("04", "Model Prediksi", "Bisakah panjang ulasan diprediksi?",
-          "<b>Apa yang dianalisis:</b> klasifikasi ulasan berteks menjadi Detail atau Singkat berdasarkan aspek "
-          "yang diisi dan tahun ulasan. Model dilatih sekali dengan ambang = median data dan tidak terpengaruh filter.")
+          "Analisis ini mengklasifikasikan ulasan teks ke dalam kategori Detail atau Singkat berdasarkan aspek yang terisi dan tahun ulasan. Model hanya dilatih satu kali menggunakan ambang batas median data, sehingga hasilnya tetap konsisten dan tidak berubah saat filter diterapkan. "
+          )
     M = latih_model()
     s, sd = M["skor_lr"], M["skor_dt"]
     temuan(f"Regresi logistik mencapai akurasi <span class='hl'>{fnum(s['Akurasi'], 1)}%</span>, hanya sedikit di "
@@ -1865,10 +1865,10 @@ def hal_model():
            '<thead><tr><th>Model</th><th class="num">Akurasi</th><th class="num">Presisi</th><th class="num">Recall</th>'
            f'<th class="num">F1</th></tr></thead><tbody>{rows}</tbody></table></div>')
     st.write("")
-    insight("Kedua model hanya sedikit lebih baik daripada menebak kelas terbanyak, dan selang kepercayaan odds ratio "
-            "semua fitur memotong 1. Artinya, mengisi aspek atau tahun ulasan tidak cukup untuk menebak apakah "
-            "seseorang akan menulis ulasan panjang. Faktor lain, seperti isi pengalaman pembeli, kemungkinan lebih "
-            "menentukan.")
+    insight("Kedua model hanya sedikit lebih baik daripada menebak kelas terbanyak dan selang kepercayaan odds ratio semua fitur memotong 1.  "
+            " Artinya, mengisi aspek atau tahun ulasan tidak cukup untuk menebak apakah seseorang akan menulis ulasan panjang.  "
+            " Faktor lain seperti isi pengalaman pembeli kemungkinan lebih menentukan."
+            )
 
 
 # =============================================================================
@@ -1915,7 +1915,7 @@ def hal_insight():
     md(f'<div class="ud ud-dark"><div class="ic">{icon("check", 22)}</div><div><div class="k">Kesimpulan</div>'
        '<div class="x">Pembeli iPhone 15 Pink di Shopee lebih peduli pada <b>pengalaman membeli</b> (pengiriman aman, '
        'barang mulus, original iBox) daripada spesifikasi. Pembeli yang mengisi aspek penilaian lebih sering menulis '
-       'ulasan, dan ulasan yang lebih panjang cenderung lebih banyak disukai. Namun panjang ulasan itu sendiri '
+       'ulasan dan ulasan yang lebih panjang cenderung lebih banyak disukai. Namun panjang ulasan itu sendiri '
        '<b>hampir tidak bisa ditebak</b> dari aspek yang diisi atau tahun ulasan.</div></div></div>')
 
     md('<div class="ud ud-eyebrow" style="margin:10px 0 10px">Rekomendasi</div>')
