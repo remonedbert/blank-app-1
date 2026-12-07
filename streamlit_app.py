@@ -2,7 +2,8 @@
 Unboxing Data – Dashboard Analitik Ulasan iPhone 15 128GB Pink (Shopee)
 Kelompok 2 · Pengantar Sains Data
 
-Jalankan:  streamlit run streamlit_app.py
+Jalankan dengan streamlit run streamlit_app.py.
+Data bawaan dibaca dari data/ShopeeClean_final.xlsx.
 """
 import html
 import re
@@ -22,7 +23,7 @@ from sklearn.model_selection import train_test_split
 from sklearn.tree import DecisionTreeClassifier
 
 st.set_page_config(page_title="Unboxing Data · Dashboard Ulasan", page_icon="📱", layout="wide",
-                   initial_sidebar_state="expanded")
+                   initial_sidebar_state="auto")
 ss = st.session_state
 
 # =============================================================================
@@ -40,7 +41,7 @@ SOFT = "#F2C1D4"         # batang non-sorotan
 C_DETAIL, C_SINGKAT, C_TANPA = "#9C0F4C", "#D81B60", "#EE8DB3"
 WARNA_KAT = {"Detail": C_DETAIL, "Singkat": C_SINGKAT, "Tanpa teks": C_TANPA}
 URUTAN_KAT = ["Detail", "Singkat", "Tanpa teks"]
-FONT_PLOT = "Plus Jakarta Sans, Inter, Segoe UI, Arial, sans-serif"
+FONT_PLOT = "Plus Jakarta Sans, Source Sans, Inter, Segoe UI, Arial, sans-serif"
 PLOT_CFG = {"displayModeBar": False, "responsive": True}
 
 DATA_PATH = Path(__file__).parent / "data" / "ShopeeClean_final.xlsx"
@@ -76,6 +77,7 @@ STOPWORDS -= {"ada", "kali", "sampe"}
 
 # Ikon garis (24px, stroke) untuk kartu & chip
 ICONS = {
+    "box": '<path d="m3 8 9-5 9 5-9 5-9-5Zm0 0v9l9 5 9-5V8M12 13v9M7.5 5.5l9 5"/>',
     "message": '<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>',
     "text": '<path d="M17 6H3M21 12H3M15 18H3"/>',
     "ruler": '<path d="M21.3 15.3a2.4 2.4 0 0 1 0 3.4l-2.6 2.6a2.4 2.4 0 0 1-3.4 0L2.7 8.7a2.4 2.4 0 0 1 0-3.4l2.6-2.6a2.4 2.4 0 0 1 3.4 0Z"/><path d="m14.5 12.5 2-2M11.5 9.5l2-2M8.5 6.5l2-2M17.5 15.5l2-2"/>',
@@ -105,94 +107,411 @@ ICONS = {
 }
 
 
+# Foto produk Apple iPhone 15 Pink, katalog Digimap Indonesia.
+# https://www.digimap.co.id/products/iphone-15-mtp13id-a
+FOTO_PRODUK = (
+    "data:image/jpeg;base64,"
+    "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"
+    "ef68f//Z"
+)
+
+
 def icon(name, size=18):
     return (f'<svg width="{size}" height="{size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" '
-            f'stroke-width="2" stroke-linecap="round" stroke-linejoin="round">{ICONS[name]}</svg>')
+            f'aria-hidden="true" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">{ICONS[name]}</svg>')
 
 
 # =============================================================================
 # CSS
 # =============================================================================
-st.markdown("""
+st.html("""
 <style>
-@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
-:root{--brand:#D81B60;--ink:#1F1F24;--ink2:#4A4A55;--muted:#80808C;--line:#ECECF0;--pale:#FDF0F5;
-      --font:'Plus Jakarta Sans',Inter,system-ui,-apple-system,'Segoe UI',sans-serif;}
-.stApp{background:#FAFAFA;}
-[data-testid="stMainMenu"],[data-testid="stAppDeployButton"],footer,[data-testid="stDecoration"]{display:none!important;}
-header[data-testid="stHeader"]{background:transparent;}
-.block-container,[data-testid="stMainBlockContainer"]{padding:1.4rem 2.2rem 3rem;max-width:1380px;}
-@media (max-width:640px){.block-container,[data-testid="stMainBlockContainer"]{padding:3.2rem 1rem 2rem;}}
+@import url('https://fonts.googleapis.com/css2?family=Instrument+Serif&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
+:root {
+    --brand:#D81B60; --ink:#1F1F24; --ink2:#4A4A55; --muted:#80808C; --line:#ECECF0; --pale:#FDF0F5;
+    --font:'Plus Jakarta Sans','Source Sans','Source Sans Pro',Inter,system-ui,-apple-system,'Segoe UI',sans-serif;
+}
+.stApp {background:#FAFAFA;}
+[data-testid="stMainMenu"],[data-testid="stAppDeployButton"],footer,[data-testid="stDecoration"] {display:none!important;}
+header[data-testid="stHeader"] {background:transparent;}
+.block-container,[data-testid="stMainBlockContainer"] {max-width:1450px; padding:2.9rem clamp(1.4rem,3vw,3rem) 3.8rem;}
+.ud,.ud * {box-sizing:border-box;font-family:var(--font);}
+.ud svg {flex:none;vertical-align:middle;}
+.ud h1,.ud h2,.ud h3,.ud p {margin:0;padding:0;}
+.ud-eyebrow,.ud-kicker,.ud-side-lbl {
+    color:var(--brand);font-size:.69rem;letter-spacing:.11em;font-weight:800;text-transform:uppercase;
+}
+.ud-h1,.ud-hero .h {font-size:clamp(1.65rem,2.6vw,2.5rem);color:var(--ink);line-height:1.15;font-weight:800;letter-spacing:-.045em;}
+.ud-head {padding:8px 0 2px;}
+.ud-head .ud-h1 {margin:.42rem 0;}
+.ud-head .ud-lead,.ud-lead {max-width:84ch;color:var(--ink2);font-size:.91rem;line-height:1.65;}
+.ud-lead b {font-weight:650;}
+.hl {color:var(--brand);font-weight:750;}
 
-/* ---------- sidebar ---------- */
-section[data-testid="stSidebar"]{border-right:1px solid var(--line);}
-section[data-testid="stSidebar"] [data-testid="stSidebarUserContent"]{padding-top:.6rem;}
-.ud-brand{display:flex;gap:12px;align-items:center;margin:0 0 18px;}
-.ud-brand .logo{width:40px;height:40px;border-radius:12px;background:var(--brand);color:#fff;display:grid;place-items:center;flex:none;}
-.ud-brand .n{font-weight:800;font-size:1.08rem;color:var(--ink);letter-spacing:-.01em;line-height:1.2;}
-.ud-brand .s{font-size:.74rem;color:var(--muted);line-height:1.35;}
-.ud-side-lbl{font-size:.68rem;font-weight:800;letter-spacing:.12em;color:#A4A4AE;text-transform:uppercase;margin:6px 0 6px 2px;}
-section[data-testid="stSidebar"] [role="radiogroup"]{gap:2px;width:100%;}
-section[data-testid="stSidebar"] [role="radiogroup"] > div{width:100%;}
-section[data-testid="stSidebar"] [data-testid="stRadioOption"]{width:100%;margin:0;padding:9px 12px;border-radius:10px;transition:background .15s;}
-section[data-testid="stSidebar"] [data-testid="stRadioOption"] > div > div:first-child{display:none;}
-section[data-testid="stSidebar"] [data-testid="stRadioOption"] p{font-size:.88rem;font-weight:500;color:var(--ink2);}
-section[data-testid="stSidebar"] [data-testid="stRadioOption"] p span[role="img"]{margin-right:6px;color:#9A9AA6;font-size:1.15rem;}
-section[data-testid="stSidebar"] [data-testid="stRadioOption"]:hover{background:#F6F6F8;}
-section[data-testid="stSidebar"] [data-testid="stRadioOption"][data-selected="true"]{background:var(--pale);}
-section[data-testid="stSidebar"] [data-testid="stRadioOption"][data-selected="true"] p,
-section[data-testid="stSidebar"] [data-testid="stRadioOption"][data-selected="true"] p span[role="img"]{color:var(--brand);font-weight:700;}
-section[data-testid="stSidebar"] [data-testid="stDateInput"] input{font-size:.82rem;padding-left:10px;padding-right:4px;}
-.ud-side-foot{font-size:.74rem;color:#A4A4AE;margin-top:8px;line-height:1.5;}
+/* Identitas dan navigasi. */
+section[data-testid="stSidebar"] {background:#fff;border-right:1px solid var(--line);}
+section[data-testid="stSidebar"] [data-testid="stSidebarUserContent"] {padding-top:.3rem;}
+.ud-brand {display:flex;align-items:center;gap:11px;margin:0;}
+.ud-brand .logo {display:grid;place-items:center;flex:none;width:39px;height:39px;border-radius:12px;background:var(--brand);color:white;}
+.ud-brand .n {font-size:1.05rem;line-height:1.25;letter-spacing:-.045em;color:var(--ink);font-weight:800;}
+.ud-brand .s {color:var(--ink2);font-size:.72rem;line-height:1.5;}
+.ud-side-lbl {color:var(--ink2);margin:12px 0 2px;}
+section[data-testid="stSidebar"] [role="radiogroup"] {width:100%;gap:4px;}
+section[data-testid="stSidebar"] [role="radiogroup"] > div {width:100%;}
+section[data-testid="stSidebar"] label:has(input[type="radio"]),
+section[data-testid="stSidebar"] [data-testid="stRadioOption"] {box-sizing:border-box;width:100%;padding:8px 10px;margin:0;border-radius:8px;cursor:pointer;}
+section[data-testid="stSidebar"] label:has(input[type="radio"]):hover {background:#F4F4F6;}
+section[data-testid="stSidebar"] label:has(input[type="radio"]:checked),
+section[data-testid="stSidebar"] [data-selected="true"][data-testid="stRadioOption"] {background:var(--pale);box-shadow:inset 3px 0 var(--brand);}
+section[data-testid="stSidebar"] label:has(input[type="radio"]:focus-visible) {outline:2px solid var(--brand);outline-offset:2px;}
+section[data-testid="stSidebar"] label:has(input[type="radio"]) p {font-size:.86rem;color:var(--ink2);line-height:1.4;}
+section[data-testid="stSidebar"] label:has(input[type="radio"]:checked) p {color:#9C0F4C;font-weight:750;}
+section[data-testid="stSidebar"] [data-testid="stRadioOption"] > div:first-child:not(:has(p)) {position:absolute;opacity:0;width:1px;}
+section[data-testid="stSidebar"] [data-testid="stButton"] button {justify-content:flex-start;}
+.ud-side-context {display:flex;gap:10px;align-items:center;background:#FAFAFA;border:1px solid var(--line);padding:12px;border-radius:11px;color:var(--ink2);}
+.ud-side-context small,.ud-side-foot {color:var(--ink2);font-size:.73rem;line-height:1.55;}
+.ud-side-context b {display:block;color:var(--ink);font-size:.86rem;}
+.ud-side-foot {padding:3px 0 8px;}
 
-/* ---------- typography ---------- */
-.ud, .ud *{font-family:var(--font);}
-.ud-eyebrow{font-size:.72rem;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:var(--brand);}
-.ud-h1{font-size:clamp(1.55rem,2.3vw,2.1rem);font-weight:800;letter-spacing:-.025em;color:var(--ink);line-height:1.2;margin:.35rem 0 .45rem;}
-.ud-lead{color:var(--muted);font-size:.96rem;max-width:900px;line-height:1.65;}
-.ud-head{margin-bottom:16px;}
-.ud-lead b{color:var(--ink2);font-weight:600;}
-.hl{color:var(--brand);font-weight:700;}
+.ud-top,.ud-intro-top {display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;padding:2px 0 12px;border-bottom:1px solid var(--line);}
+.ud-top .crumb {display:flex;gap:8px;align-items:center;color:var(--ink2);font-size:.78rem;}
+.ud-top .crumb b {color:var(--ink);}
+.ud-top .crumb svg {color:var(--brand);}
+.ud-top .crumb span {color:var(--muted);}
+.ud-chips {display:flex;align-items:center;gap:6px;flex-wrap:wrap;}
+.ud-chip {display:inline-flex;align-items:center;gap:6px;padding:4px 9px;border:1px solid var(--line);border-radius:6px;background:#fff;color:var(--ink2);font-size:.72rem;line-height:1.35;font-weight:600;}
+.ud-chip svg {color:var(--brand);}
+.ud-chip.strong {color:var(--ink);background:#F4F4F6;}
+.ud-flow {display:flex;align-items:center;flex-wrap:wrap;gap:9px;}
+.ud-flow .s {font-size:.77rem;font-weight:600;display:flex;align-items:center;gap:6px;color:var(--ink2);}
+.ud-flow .n {height:20px;width:20px;border-radius:50%;display:grid;place-items:center;background:#F4F4F6;font-size:.68rem;font-weight:750;}
+.ud-flow .s.cur {color:#9C0F4C;}
+.ud-flow .s.cur .n {background:var(--brand);color:white;}
+.ud-flow .s.done .n {background:var(--pale);color:#9C0F4C;}
+.ud-flow .ln {width:22px;height:1px;background:var(--line);}
 
-/* ---------- topbar ---------- */
-.ud-top{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;}
-.ud-top .crumb{font-size:.82rem;color:var(--muted);}
-.ud-top .crumb b{color:var(--ink);font-weight:700;}
-.ud-top .crumb span{margin:0 6px;color:#C9C9D1;}
-.ud-chips{display:flex;gap:6px;flex-wrap:wrap;}
-.ud-chip{display:inline-flex;align-items:center;gap:6px;background:#fff;border:1px solid var(--line);border-radius:999px;padding:5px 11px;font-size:.75rem;color:var(--ink2);font-weight:600;white-space:nowrap;}
-.ud-chip svg{color:var(--brand);}
-.ud-chip.strong{background:var(--ink);border-color:var(--ink);color:#fff;}
-.ud-chip.strong svg{color:#F48FB1;}
-.ud-steps{display:grid;grid-template-columns:repeat(8,1fr);gap:6px;margin:12px 0 22px;}
-.ud-steps div{height:4px;border-radius:4px;background:#E7E7EC;}
-.ud-steps div.done{background:#F2B8CE;}
-.ud-steps div.cur{background:var(--brand);}
+/* Sampul produk: gambar tertanam, sehingga tetap tampil saat offline. */
+.ud-cover {display:grid;grid-template-columns:minmax(0,1fr) 31%;position:relative;overflow:hidden;border:1px solid var(--line);border-radius:20px;background:white;isolation:isolate;}
+.ud-cover .copy {display:flex;flex-direction:column;align-items:flex-start;justify-content:center;padding:23px clamp(18px,2.2vw,32px);position:relative;z-index:1;}
+.ud-kicker {display:flex;gap:8px;align-items:center;color:#9C0F4C;}
+.ud-kicker .line {width:22px;height:2px;background:var(--brand);}
+.ud-cover h1 {color:var(--ink);font-size:clamp(2.15rem,3.35vw,3.65rem);font-weight:800;line-height:1.08;letter-spacing:-.055em;margin:7px 0 9px;}
+.ud-cover h1 em {font-family:'Instrument Serif','Source Serif','Source Serif Pro',Georgia,'Times New Roman',serif;font-weight:400;color:var(--brand);letter-spacing:-.06em;}
+.ud-cover .desc {color:var(--ink2);font-size:.89rem;line-height:1.6;max-width:64ch;}
+.ud-shot {position:relative;min-height:148px;overflow:hidden;isolation:isolate;clip-path:polygon(11% 0,100% 0,100% 100%,0 100%);
+    background:repeating-radial-gradient(circle at 57% 65%,transparent 0 34px,rgba(216,27,96,.12) 34px 35px,transparent 35px 58px),var(--pale);}
+.ud-shot img {position:absolute;display:block;max-width:none!important;width:260px;height:auto;left:52%;top:48%;transform:translate(-50%,-47%) rotate(-9deg);mix-blend-mode:multiply;}
+.ud-cover.intro .copy {padding-block:32px;}
+.ud-cover.intro .ud-shot {min-height:188px;}
+.ud-cover.intro .ud-shot img {width:316px;}
 
-/* ---------- cards ---------- */
-div[class*="st-key-card_"]{background:#fff;border:1px solid var(--line);border-radius:16px;padding:18px 20px 12px;box-shadow:0 1px 2px rgba(20,20,30,.03);}
-.ud-ch{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:2px;}
-.ud-ch .t{font-size:1.02rem;font-weight:700;color:var(--ink);letter-spacing:-.01em;}
-.ud-ch .s{font-size:.8rem;color:var(--muted);margin-top:2px;line-height:1.5;}
-.ud-ch .b{flex:none;font-size:.72rem;font-weight:700;color:var(--ink2);background:#F4F4F6;border-radius:999px;padding:4px 10px;white-space:nowrap;}
+/* Kartu untuk angka dan grafik. */
+div[class*="st-key-card_"] {background:white;border:1px solid var(--line);border-radius:16px;padding:17px 20px 13px;min-width:0;}
+.ud-ch {display:flex;align-items:flex-start;justify-content:space-between;gap:10px;}
+.ud-ch .t {margin:0;font-weight:750;font-size:1.05rem;letter-spacing:-.03em;line-height:1.35;color:var(--ink);}
+.ud-ch .s {font-size:.79rem;color:var(--ink2);line-height:1.55;margin-top:3px;}
+.ud-ch .b {border:1px solid var(--line);border-radius:6px;padding:3px 8px;font-size:.68rem;font-weight:700;line-height:1.35;color:var(--ink2);text-align:center;}
+.ud-kpis {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;}
+.ud-kpi {min-width:0;display:flex;flex-direction:column;align-items:stretch;border-radius:14px;border:1px solid var(--line);background:white;padding:14px 16px 13px;}
+.ud-kpi.accent {border-color:#F2C1D4;background:var(--pale);}
+.ud-kpi .top {display:flex;justify-content:space-between;align-items:center;gap:6px;}
+.ud-kpi .lbl {color:var(--ink2);font-size:.78rem;font-weight:650;line-height:1.4;}
+.ud-kpi .ic {width:25px;height:25px;display:grid;place-items:center;border-radius:7px;background:#F4F4F6;color:var(--ink2);flex:none;}
+.ud-kpi.accent .ic {color:var(--brand);background:white;}
+.ud-kpi .val {margin:5px 0 3px;color:var(--ink);font-size:clamp(1.7rem,2.25vw,2.4rem);font-weight:800;letter-spacing:-.055em;line-height:1.16;font-variant-numeric:tabular-nums;overflow-wrap:anywhere;}
+.ud-kpi.accent .val {color:#9C0F4C;}
+.ud-kpi .val small {font-size:.75rem;font-weight:600;color:var(--ink2);letter-spacing:0;margin-left:.27em;}
+.ud-kpi .val .arr {font-size:.7em;color:var(--muted);padding:0 .12em;}
+.ud-kpi .note {font-size:.73rem;color:var(--ink2);line-height:1.46;}
+.ud-delta {display:inline-block;font-weight:700;color:#9C0F4C;margin-right:4px;}
+.ud-donut {width:clamp(115px,11vw,150px);aspect-ratio:1;margin:8px auto 12px;display:grid;place-items:center;border-radius:50%;}
+.ud-donut .hole {width:73%;aspect-ratio:1;background:#fff;border-radius:50%;display:grid;place-content:center;text-align:center;}
+.ud-donut strong {color:var(--ink);font-size:clamp(1.65rem,2.05vw,2.1rem);letter-spacing:-.06em;line-height:1.05;font-weight:800;}
+.ud-donut small {color:var(--ink2);font-size:.7rem;margin-top:4px;}
+.ud-cat-note {font-size:.73rem;color:var(--ink2);line-height:1.55;margin:12px 0 1px;padding-top:9px;border-top:1px solid var(--line);}
+.ud-cap {display:flex;align-items:baseline;gap:10px;margin:12px 0 1px;}
+.ud-cap h2 {color:var(--ink);font-size:1.2rem;font-weight:750;letter-spacing:-.04em;}
+.ud-cap > span {color:var(--ink2);font-size:.78rem;font-weight:550;}
 
-/* ---------- KPI ---------- */
-.ud-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:0 0 14px;}
-@media (max-width:1000px){.ud-kpis{grid-template-columns:repeat(2,minmax(0,1fr));}}
-@media (max-width:520px){.ud-kpis{grid-template-columns:1fr;}}
-.ud-kpi{background:#fff;border:1px solid var(--line);border-radius:14px;padding:13px 16px 12px;min-width:0;}
-.ud-kpi .top{display:flex;justify-content:space-between;align-items:center;gap:8px;}
-.ud-kpi .lbl{font-size:.8rem;font-weight:600;color:var(--muted);}
-.ud-kpi .ic{width:32px;height:32px;border-radius:10px;background:#F4F4F6;color:var(--ink2);display:grid;place-items:center;flex:none;}
-.ud-kpi.accent .ic{background:var(--pale);color:var(--brand);}
-.ud-kpi .val{font-size:clamp(1.45rem,1.9vw,1.95rem);font-weight:800;letter-spacing:-.025em;color:var(--ink);margin:4px 0 2px;line-height:1.1;font-variant-numeric:tabular-nums;white-space:nowrap;}
-.ud-kpi.accent .val{color:var(--brand);}
-.ud-kpi .val small{font-size:.9rem;font-weight:600;color:var(--muted);margin-left:3px;letter-spacing:0;}
-.ud-kpi .val .arr{color:#C9C9D1;font-weight:600;margin:0 4px;}
-.ud-kpi .note{font-size:.79rem;color:var(--muted);line-height:1.45;}
-.ud-kpi .note b{color:var(--ink2);}
-.ud-delta{display:inline-block;font-size:.72rem;font-weight:700;border-radius:999px;padding:2px 8px;background:var(--pale);color:var(--brand);margin-right:4px;}
+.st-key-panel_filter [data-testid="stExpander"] details {border:1px solid var(--line);border-radius:10px;background:white;}
+.st-key-panel_filter [data-testid="stExpander"] summary {color:var(--ink2);font-size:.83rem;}
+.st-key-panel_filter [data-testid="stExpander"] summary p {font-size:.81rem;font-weight:650;}
+.st-key-panel_filter label p {font-size:.78rem;font-weight:650;}
+[data-testid="stButtonGroup"] > div:has(> button) {flex-wrap:wrap!important;row-gap:4px;}
+[data-testid="stBaseButton-primary"],[data-testid="stButton"] button[kind="primary"] {background:var(--brand)!important;border-color:var(--brand)!important;color:#fff!important;}
+[data-testid="stBaseButton-primary"]:hover,[data-testid="stButton"] button[kind="primary"]:hover {background:#9C0F4C!important;}
+[data-testid="stBaseButton-pillsActive"],[data-testid="stBaseButton-segmentedControlActive"],
+[data-testid="stButtonGroup"] button[aria-pressed="true"] {background:var(--pale)!important;border-color:#F2C1D4!important;color:#9C0F4C!important;}
+.stApp :focus-visible {outline-color:var(--brand);}
+[data-testid="stButton"] button {border-radius:9px;}
+[data-testid="stExpander"] details {border-color:var(--line);background:#fff;}
+.st-key-intro_actions {margin-bottom:4px;}
+.st-key-chart_trend_controls [data-testid="stButton"] button p {font-size:.8rem;}
+.st-key-overview_charts [data-testid="stColumn"] {min-width:0;}
+.st-key-overview_charts .st-key-card_tren,.st-key-overview_charts .st-key-card_komposisi {height:100%;}
 
+@media (min-width:780px) and (max-width:1199px) {
+    .ud-kpi {padding:12px;}
+    .ud-cover h1 {font-size:clamp(1.9rem,3.2vw,2.6rem);}
+}
+@media (max-width:1050px) {
+    .ud-kpis {grid-template-columns:repeat(2,minmax(0,1fr));}
+}
+@media (max-width:780px) {
+    .block-container,[data-testid="stMainBlockContainer"] {padding:3.6rem 1rem 2.4rem;}
+    .ud-cover .copy {padding:18px;}
+    .ud-cover.intro .copy {padding:21px 18px;}
+    .ud-cover .ud-shot img {width:210px;}
+    .ud-cover .ud-shot {min-height:135px;}
+    .ud-intro-top {gap:10px;}
+    .ud-cover h1 {font-size:clamp(1.8rem,5.9vw,2.6rem);}
+    .ud-flow {gap:6px;} .ud-flow .ln {width:12px;}
+    div[class*="st-key-card_"] {padding:15px;}
+    .ud-top {gap:8px;}
+}
+@media (max-width:520px) {
+    .ud-cover {grid-template-columns:minmax(0,1fr) 23%;border-radius:14px;}
+    .ud-cover .copy {padding:16px 10px 16px 14px;}
+    .ud-cover .ud-shot img {width:180px;left:81%;}
+    .ud-cover .desc {font-size:.78rem;line-height:1.45;}
+    .ud-kpis {gap:8px;}
+    .ud-kpi {border-radius:11px;padding:11px;}
+    .ud-kpi .lbl,.ud-kpi .note {font-size:.71rem;}
+    .ud-kpi .ic {width:20px;height:20px;}
+    .ud-kpi .ic svg {width:14px;height:14px;}
+    .ud-kpi .val {font-size:1.6rem;}
+    .ud-kicker,.ud-side-lbl {font-size:.61rem;}
+    .ud-flow .s {font-size:.71rem;}
+    .ud-chip {font-size:.68rem;}
+}
+@media (max-width:355px) {
+    .ud-kpi .ic {display:none;}
+    .ud-cover.intro .copy {padding:16px 10px 16px 14px;}
+}
+@media (prefers-reduced-motion:reduce) {
+    .ud * {transition:none!important;}
+}
 /* ---------- finding & insight ---------- */
 .ud-finding{display:flex;gap:16px;align-items:flex-start;background:#fff;border:1px solid var(--line);border-left:4px solid var(--brand);border-radius:14px;padding:16px 20px;margin:2px 0 18px;}
 .ud-finding .tag{flex:none;font-size:.66rem;font-weight:800;letter-spacing:.1em;color:var(--brand);background:var(--pale);padding:5px 10px;border-radius:999px;text-transform:uppercase;margin-top:3px;}
@@ -290,13 +609,6 @@ table.ud-tbl .dt{white-space:nowrap;color:var(--ink2);font-weight:500;}
 table.ud-tbl .best{font-weight:800;color:var(--brand);}
 table.ud-tbl td.mdl{font-weight:600;color:var(--ink);}
 
-/* filter bar */
-div.st-key-card_filterbar{padding:10px 16px 12px!important;margin-bottom:4px;}
-div.st-key-card_filterbar label p{font-size:.74rem!important;font-weight:700;color:var(--muted)!important;text-transform:uppercase;letter-spacing:.06em;}
-div.st-key-card_filterbar [data-testid="stDateInput"] input{font-size:.8rem;padding-left:8px;padding-right:0;}
-div.st-key-card_filterbar [data-testid="stButtonGroup"] button{min-height:32px;padding:0 10px;}
-div.st-key-card_filterbar [data-testid="stButtonGroup"] button p{font-size:.8rem;}
-[data-testid="stButtonGroup"] > div:has(> button){flex-wrap:wrap!important;overflow:visible!important;row-gap:6px;}
 /* spec strip */
 .ud-spec{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));background:#fff;border:1px solid var(--line);border-radius:14px;margin-bottom:12px;}
 .ud-spec > div{padding:12px 16px;border-left:1px solid var(--line);min-width:0;}
@@ -313,32 +625,70 @@ div.st-key-card_filterbar [data-testid="stButtonGroup"] button p{font-size:.8rem
 .ud-topic .r.on .bar div{background:var(--brand);}
 .ud-topic .n{text-align:right;font-weight:700;color:var(--ink);font-variant-numeric:tabular-nums;}
 .ud-cloud.compact{min-height:0;gap:2px 12px;padding:6px 0 10px;}
-/* pengantar: tim & kenali data */
-.ud-intro-top{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;padding:2px 0 14px;border-bottom:1px solid var(--line);}
-.ud-flow{display:flex;align-items:center;gap:10px;flex-wrap:wrap;}
-.ud-flow .s{display:flex;align-items:center;gap:8px;font-size:.82rem;font-weight:600;color:var(--muted);white-space:nowrap;}
-.ud-flow .n{width:26px;height:26px;border-radius:50%;border:1.5px solid #D9D9E0;background:#fff;display:grid;place-items:center;font-size:.74rem;font-weight:800;color:var(--muted);}
-.ud-flow .s.cur{color:var(--ink);} .ud-flow .s.cur .n{background:var(--brand);border-color:var(--brand);color:#fff;}
-.ud-flow .s.done{color:var(--ink2);} .ud-flow .s.done .n{background:var(--pale);border-color:#F2B8CE;color:var(--brand);}
-.ud-flow .ln{width:40px;height:2px;background:#E7E7EC;border-radius:2px;}
-@media (max-width:640px){.ud-flow .ln{width:14px;} .ud-flow .s .l{font-size:.74rem;}}
-.ud-team{display:grid;grid-template-columns:repeat(var(--cols,5),minmax(0,1fr));gap:14px;margin:0 0 16px;}
-@media (max-width:1000px){.ud-team{grid-template-columns:repeat(2,minmax(0,1fr));}}
-@media (max-width:520px){.ud-team{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;} .ud-member{padding:16px 10px 14px;}
- .ud-member .av{width:60px;height:60px;font-size:1.15rem;margin-bottom:10px;} .ud-member .task{font-size:.74rem;}}
-.ud-member{background:#fff;border:1px solid var(--line);border-radius:18px;padding:22px 16px 18px;text-align:center;min-width:0;transition:transform .15s,box-shadow .15s,border-color .15s;}
-.ud-member:hover{transform:translateY(-2px);box-shadow:0 10px 26px rgba(216,27,96,.08);border-color:#F2C1D4;}
-.ud-member .av{width:84px;height:84px;border-radius:50%;margin:0 auto 14px;display:grid;place-items:center;background:linear-gradient(135deg,#F48FB1,#D81B60 60%,#9C0F4C);color:#fff;font-weight:800;font-size:1.55rem;letter-spacing:.02em;overflow:hidden;box-shadow:0 0 0 4px var(--pale);}
-.ud-member .av img{width:100%;height:100%;object-fit:cover;}
-.ud-member .nm{font-weight:800;color:var(--ink);font-size:1rem;line-height:1.3;overflow-wrap:anywhere;}
-.ud-member .nim{font-size:.78rem;color:var(--muted);margin:3px 0 10px;font-variant-numeric:tabular-nums;}
-.ud-member .role{display:inline-block;font-size:.72rem;font-weight:700;color:#9C0F4C;background:var(--pale);border-radius:999px;padding:4px 10px;margin-bottom:10px;}
-.ud-member .task{font-size:.8rem;color:var(--muted);line-height:1.55;}
-/* widgets */
-[data-testid="stExpander"] details{border-radius:14px;border-color:var(--line);background:#fff;}
-div[data-testid="stSegmentedControl"]{margin-bottom:0;}
+/* Membaca tabel, ringkasan, dan identitas tim. */
+.ud-team {display:grid;grid-template-columns:repeat(var(--cols,5),minmax(0,1fr));gap:12px;}
+.ud-member {min-width:0;padding:18px 14px;border:1px solid var(--line);border-radius:14px;background:white;}
+.ud-member .av {width:51px;height:51px;display:grid;place-items:center;border-radius:50%;background:var(--pale);color:#9C0F4C;overflow:hidden;font-weight:800;font-size:1.08rem;margin-bottom:13px;}
+.ud-member .av img {width:100%;height:100%;object-fit:cover;}
+.ud-member .nm {font-size:.95rem;letter-spacing:-.025em;font-weight:750;color:var(--ink);overflow-wrap:anywhere;}
+.ud-member .nim,.ud-member .task {color:var(--ink2);font-size:.75rem;line-height:1.6;}
+.ud-member .role {display:inline-block;margin:7px 0 4px;padding:3px 7px;background:var(--pale);border-radius:5px;color:#9C0F4C;font-size:.71rem;font-weight:700;}
+.ud-insight {border:1px solid #F2C1D4;}
+.ud-finding {display:block;border-left:3px solid var(--brand);padding:17px 20px;margin:0 0 8px;}
+.ud-finding .tag {display:block;border-radius:0;padding:0;margin:0 0 8px;background:none;color:#9C0F4C;}
+.ud-finding .txt {font-size:.95rem;line-height:1.65;}
+.ud-leg {gap:0;}
+.ud-leg .r {padding:7px 0;border-top:1px solid var(--line);}
+.ud-leg .r:first-child {border:0;}
+.ud-leg .r .p {color:var(--ink2);}
+.ud-rank .r {grid-template-columns:75px 1fr 40px;}
+.ud-rank .r:not(:first-child) .bar div {background:#F2C1D4;}
+.ud-rank .r:first-child .n {color:#9C0F4C;}
+.ud-tbl thead th {color:var(--ink2)!important;}
+.ud-quote {border-top:2px solid #F2C1D4;}
+.ud-spec .d {line-height:1.55;}
+.st-key-card_tren [data-testid="stElementContainer"]:has(> [data-testid="stEmpty"]) {display:none;}
+@media (max-width:1000px) {.ud-team {grid-template-columns:repeat(2,minmax(0,1fr));}}
+@media (max-width:520px) {
+    .ud-member {padding:14px;}
+    .ud-team {gap:8px;}
+    .ud-member .av {width:36px;height:36px;margin-bottom:7px;}
+    .ud-ch .t {font-size:.98rem;}
+    .ud-tile,.ud-insight {padding:13px;}
+    .ud-find .v {white-space:normal;}
+}
+
+.ud-cover h1,.ud-h1,.ud-ch h2 {padding:0!important;}
+.ud-cover h1 em {font-family:'Instrument Serif','Source Serif','Source Serif Pro',Georgia,'Times New Roman','Source Sans','Source Sans Pro',sans-serif;font-style:normal;font-weight:500;display:inline-block;transform:skewX(-6deg);transform-origin:left bottom;}
+.ud-cover,.ud-top,.ud-intro-top {margin-bottom:12px;}
+.ud-kpis,.ud-team {margin-bottom:16px;}
+.ud-team {margin-top:6px;}
+.st-key-overview_charts {margin-bottom:12px;}
+.st-key-intro_actions {margin:4px 0 10px;max-width:620px;}
+section[data-testid="stSidebar"] [data-testid="stRadioOption"] > div:has([data-testid="stMarkdownContainer"]) > div:first-child:not([data-testid="stMarkdownContainer"]) {display:none;}
+[data-testid="stButtonGroup"] [data-selected="true"],[data-testid="stButtonGroup"] [aria-checked="true"] {color:#9C0F4C!important;border-color:#F2C1D4!important;background:var(--pale)!important;}
+.st-key-card_komposisi .ud-leg {gap:1px;}
+@media (min-width:1100px) {
+    .st-key-card_komposisi .ud-donut {width:164px;margin:15px auto 16px;}
+    .st-key-card_komposisi .ud-leg .r {padding:10px 0;}
+}
+/* Beri grafik satu baris penuh saat ruang baca menyempit. */
+@media (max-width:1100px) {
+    .st-key-overview_charts [data-testid="stHorizontalBlock"]:has(.st-key-card_komposisi) {flex-direction:column;gap:14px;}
+    .st-key-overview_charts [data-testid="stHorizontalBlock"]:has(.st-key-card_komposisi) > [data-testid="stColumn"] {width:100%!important;flex:0 0 auto!important;}
+}
+@media (max-width:760px) {
+    [data-testid="stMain"] [data-testid="stHorizontalBlock"] {flex-direction:column;gap:10px;}
+    [data-testid="stMain"] [data-testid="stHorizontalBlock"] > [data-testid="stColumn"] {width:100%!important;flex:0 0 auto!important;}
+    .st-key-chart_trend_controls [data-testid="stHorizontalBlock"] {flex-direction:row!important;align-items:center;}
+    [data-testid="stMain"] .st-key-chart_trend_controls [data-testid="stHorizontalBlock"] > [data-testid="stColumn"] {width:auto!important;flex:1 1 0px!important;}
+    .st-key-card_tren .ud-ch {margin-bottom:6px;}
+    .ud-ch .s {line-height:1.4;}
+    .ud-leg .r .p {width:auto;}
+}
+
 </style>
-""", unsafe_allow_html=True)
+""")
 
 
 # =============================================================================
@@ -373,10 +723,19 @@ def badge(kat):
     return f'<span class="bdg"><i style="background:{WARNA_KAT[kat]}"></i>{kat}</span>'
 
 
-def judul(no, eyebrow, title, lead):
-    md(f'<div class="ud ud-head"><div class="ud-eyebrow">{no} · {eyebrow}</div><div class="ud-h1">{title}</div>'
-       f'<div class="ud-lead">{lead}</div></div>')
+def sampul(konteks, judul_html, deskripsi, intro=False):
+    kelas = " intro" if intro else ""
+    md(f'<section class="ud ud-cover{kelas}"><div class="copy"><div class="ud-kicker"><span class="line"></span>'
+       f'{esc(konteks)}</div><h1>{judul_html}</h1><p class="desc">{deskripsi}</p></div>'
+       f'<div class="ud-shot"><img src="{FOTO_PRODUK}" alt="iPhone 15 Pink, tampak depan dan belakang" '
+       f'title="Foto produk · Digimap Indonesia"></div></section>')
 
+
+def judul(no, eyebrow, title, lead):
+    md(f'<div class="ud ud-head"><div class="ud-eyebrow">{no} · {eyebrow}</div><h1 class="ud-h1">{title}</h1>'
+       f'<div class="ud-lead">{lead}</div></div>')
+    if HAL[IDX][4]:
+        filter_bar()
 
 def temuan(teks):
     md(f'<div class="ud ud-finding"><div class="tag">Temuan utama</div><div class="txt">{teks}</div></div>')
@@ -403,7 +762,7 @@ def kpis(items):
 def ch(title, sub="", badge_txt=None):
     b = f'<div class="b">{badge_txt}</div>' if badge_txt else ""
     s = f'<div class="s">{sub}</div>' if sub else ""
-    md(f'<div class="ud ud-ch"><div><div class="t">{title}</div>{s}</div>{b}</div>')
+    md(f'<div class="ud ud-ch"><div><h2 class="t">{title}</h2>{s}</div>{b}</div>')
 
 
 @contextmanager
@@ -503,9 +862,11 @@ _path = cari_file_data()
 if _path is not None:
     df_all = load_data(str(_path))
 else:
-    st.warning("File data **ShopeeClean_final.xlsx** tidak ditemukan di repo. Unggah file Excel-nya di bawah, "
-               "atau simpan file itu di repo GitHub agar dimuat otomatis.")
-    _up = st.file_uploader("Unggah ShopeeClean_final.xlsx", type=["xlsx"])
+    sampul(f"{KELOMPOK} · {MATA_KULIAH}", 'Unboxing <em>Data</em>',
+           "Dashboard analitik ulasan iPhone 15 Pink 128 GB di Shopee.", intro=True)
+    with card("unggah", "Buka data ulasan", "Pilih berkas Excel hasil pembersihan untuk membuka dashboard."):
+        _up = st.file_uploader("Unggah ShopeeClean_final.xlsx", type=["xlsx"])
+        st.caption("Untuk memuat otomatis saat aplikasi dibuka, simpan berkas di data/ShopeeClean_final.xlsx.")
     if _up is None:
         st.stop()
     df_all = load_data(_up)
@@ -566,20 +927,20 @@ def _sync(k):
 
 if ss.tahap == "dashboard":
     with st.sidebar:
-        md(f'<div class="ud ud-brand"><div class="logo">{icon("phone", 20)}</div><div><div class="n">Unboxing Data</div>'
-           f'<div class="s">Ulasan iPhone 15 128GB Pink · Shopee</div></div></div>')
-        md('<div class="ud ud-side-lbl">Menu analisis</div>')
+        md(f'<div class="ud ud-brand"><div class="logo">{icon("box", 23)}</div><div><div class="n">Unboxing Data</div>'
+           f'<div class="s">{MATA_KULIAH}<br>{KELOMPOK}</div></div></div>')
+        md('<div class="ud ud-side-lbl">Analisis ulasan</div>')
         ss._nav = ss.halaman
         st.radio("Navigasi", KEYS, key="_nav", on_change=_sync_nav, label_visibility="collapsed",
                  format_func=lambda k: f"{INFO[k][3]}  {INFO[k][1]} · {INFO[k][2]}")
         st.divider()
-        md('<div class="ud ud-side-lbl">Pengantar</div>')
+        md('<div class="ud ud-side-lbl">Tentang proyek</div>')
         st.button("Tim kami", icon=":material/groups:", on_click=ke_tahap, args=("tim",), width="stretch", key="sb_tim")
-        st.button("Kenali data", icon=":material/dataset:", on_click=ke_tahap, args=("data",), width="stretch",
-                  key="sb_data")
-        md(f'<div class="ud ud-side-foot" style="margin-top:14px">Filter data ada di bagian atas halaman 01, 02, 03, '
-           f'dan 06.<br>Ambang Detail saat ini: <b>{ss.ambang} karakter</b> (atur di halaman 02).'
-           f'<br><br>{KELOMPOK} · {MATA_KULIAH}</div>')
+        st.button("Kenali data", icon=":material/dataset:", on_click=ke_tahap, args=("data",),
+                  width="stretch", key="sb_data")
+        md(f'<div class="ud ud-side-context">{icon("ruler", 19)}<div><small>Ambang kategori Detail</small>'
+           f'<b>{ss.ambang} karakter</b></div></div>')
+        md('<div class="ud ud-side-foot">Atur ambang di menu Waktu &amp; Panjang.</div>')
 
 _a, _b = ss.f_dari or DMIN, ss.f_sampai or DMAX
 if _a > _b:
@@ -596,39 +957,35 @@ def chip(ic, teks, strong=False):
 
 
 def filter_bar():
-    """Filter global dalam satu baris di atas halaman."""
+    """Kontrol asli tetap memakai state global, termasuk saat panel ditutup."""
     for k in ("f_dari", "f_sampai", "f_tahun", "f_kat"):
         ss["_" + k] = ss[k]
-    with st.container(key="card_filterbar"):
-        c = st.columns([1.15, 1.15, 1.65, 1.6, .3], gap="small", vertical_alignment="bottom")
-        c[0].date_input("Dari tanggal", min_value=DMIN, max_value=DMAX, key="_f_dari", format="DD/MM/YYYY",
-                        on_change=_sync, args=("f_dari",))
-        c[1].date_input("Sampai tanggal", min_value=DMIN, max_value=DMAX, key="_f_sampai", format="DD/MM/YYYY",
-                        on_change=_sync, args=("f_sampai",))
-        c[2].pills("Tahun", TAHUN_OPS, selection_mode="multi", key="_f_tahun", on_change=_sync, args=("f_tahun",))
-        c[3].pills("Kategori ulasan", URUTAN_KAT, selection_mode="multi", key="_f_kat", on_change=_sync,
-                   args=("f_kat",))
-        c[4].button("", icon=":material/restart_alt:", help="Reset semua filter", on_click=reset_filter,
-                    key="btn_reset", width="stretch")
+    with st.container(key="panel_filter"):
+        with st.expander(f"Atur filter  ·  {tgl(T0)} – {tgl(T1 - pd.Timedelta(days=1))}", icon=":material/tune:"):
+            a, b = st.columns(2, gap="small")
+            a.date_input("Dari tanggal", min_value=DMIN, max_value=DMAX, key="_f_dari", format="DD/MM/YYYY",
+                         on_change=_sync, args=("f_dari",))
+            b.date_input("Sampai tanggal", min_value=DMIN, max_value=DMAX, key="_f_sampai", format="DD/MM/YYYY",
+                         on_change=_sync, args=("f_sampai",))
+            c, d = st.columns(2, gap="small")
+            c.pills("Tahun", TAHUN_OPS, selection_mode="multi", key="_f_tahun", on_change=_sync, args=("f_tahun",))
+            d.pills("Kategori ulasan", URUTAN_KAT, selection_mode="multi", key="_f_kat", on_change=_sync,
+                    args=("f_kat",))
+            st.button("Reset filter", icon=":material/restart_alt:", on_click=reset_filter, key="btn_reset")
 
 
 def topbar():
-    k, no, nama, _, filtered = HAL[IDX]
-    steps = "".join(f'<div class="{"cur" if j == IDX else ("done" if j < IDX else "")}" title="{HAL[j][1]} · {HAL[j][2]}"></div>'
-                    for j in range(len(HAL)))
+    _, _, nama, _, filtered = HAL[IDX]
     if filtered:
         semua = (sorted(ss.f_tahun) == TAHUN_OPS and set(ss.f_kat) == set(URUTAN_KAT)
                  and T0.date() == DMIN and (T1 - pd.Timedelta(days=1)).date() == DMAX)
-        chips = (chip("filter", "Tanpa filter" if semua else "Filter aktif")
-                 + chip("message", f"{fnum(len(df))} dari {fnum(len(df_all))} ulasan", strong=True))
+        chips = chip("filter", "Semua data" if semua else "Filter aktif")
+        if not semua:
+            chips += chip("message", f"{fnum(len(df))} dari {fnum(len(df_all))} ulasan", strong=True)
     else:
-        chips = chip("database", "Seluruh data · tidak terpengaruh filter")
-    md(f'<div class="ud"><div class="ud-top"><div class="crumb">Dashboard<span>/</span><b>{no} · {nama}</b>'
-       f'<span>·</span>halaman {IDX + 1} dari {len(HAL)}</div><div class="ud-chips">{chips}</div></div>'
-       f'<div class="ud-steps" style="grid-template-columns:repeat({len(HAL)},1fr)">{steps}</div></div>')
-    if filtered:
-        filter_bar()
-
+        chips = chip("database", "Seluruh data penelitian")
+    md(f'<div class="ud ud-top"><div class="crumb">{icon("layers", 16)} Analisis ulasan '
+       f'<span>/</span><b>{nama}</b></div><div class="ud-chips">{chips}</div></div>')
 
 def nav_bawah():
     st.write("")
@@ -648,8 +1005,7 @@ def nav_bawah():
 
 def butuh_data():
     if df.empty:
-        md(kosong_box("Tidak ada ulasan yang cocok dengan filter.<br>Longgarkan filter di atas atau klik "
-                      "tombol <b>reset</b> (↻).", "filter"))
+        md(kosong_box("Tidak ada ulasan yang cocok. Buka <b>Atur filter</b> untuk memperluas pilihan atau klik <b>Reset filter</b>.", "filter"))
         nav_bawah()
         st.stop()
 
@@ -664,7 +1020,7 @@ def kepala_pengantar(aktif):
         cls = "cur" if i == idx else ("done" if i < idx else "")
         langkah += (f'<div class="s {cls}"><span class="n">{"✓" if i < idx else i + 1}</span><span class="l">{nm}</span></div>'
                     + ('<div class="ln"></div>' if i < len(TAHAP) - 1 else ""))
-    md(f'<div class="ud ud-intro-top"><div class="ud-brand" style="margin:0"><div class="logo">{icon("phone", 20)}</div>'
+    md(f'<div class="ud ud-intro-top"><div class="ud-brand" style="margin:0"><div class="logo">{icon("box", 23)}</div>'
        f'<div><div class="n">Unboxing Data</div><div class="s">{KELOMPOK} · {MATA_KULIAH}</div></div></div>'
        f'<div class="ud-flow">{langkah}</div></div>')
 
@@ -687,28 +1043,43 @@ def _foto_html(m):
 def hal_tim():
     kepala_pengantar("tim")
     n = len(df_all)
-    md(f'<div class="ud ud-hero" style="text-align:center;max-width:820px;margin:34px auto 26px">'
-       f'<div class="ud-eyebrow">{KELOMPOK} · {MATA_KULIAH}</div>'
-       f'<div class="h">Tim di balik <span>Unboxing Data</span></div>'
-       f'<div class="ud-lead" style="margin:0 auto">Kami menganalisis <b>{fnum(n)} ulasan</b> iPhone 15 128GB Pink '
-       f'di Shopee untuk memahami apa yang benar-benar dipedulikan pembeli: siapa yang menulis ulasan, kapan, '
-       f'apa isinya, dan apakah panjang ulasan bisa diprediksi.</div></div>')
-    kartu = "".join(
-        f'<div class="ud-member"><div class="av">{_foto_html(m)}</div><div class="nm">{esc(m["nama"])}</div>'
-        f'<div class="nim">{esc(m["nim"])}</div><div class="role">{esc(m["peran"])}</div>'
-        f'<div class="task">{esc(m["tugas"])}</div></div>' for m in TIM)
-    kol = len(TIM) if len(TIM) <= 5 else int(np.ceil(len(TIM) / 2))
-    md(f'<div class="ud ud-team" style="--cols:{kol}">{kartu}</div>')
-    proyek = [("phone", "Objek", "Apple iPhone 15 128GB Pink"), ("store", "Platform", "Shopee Indonesia"),
-              ("calendar", "Periode ulasan", f"{tgl(df_all['Waktu_Ulasan'].min())} – {tgl(df_all['Waktu_Ulasan'].max())}"),
-              ("sliders", "Alat", "R (pembersihan & analisis) · Python Streamlit (dashboard)")]
-    md('<div class="ud ud-spec" style="margin-top:6px">' + "".join(
-        f'<div><div class="k">{icon(i, 13)}{k}</div><div class="d">{t}</div></div>' for i, k, t in proyek) + '</div>')
-    st.write("")
-    _, b, _ = st.columns([1, 1.1, 1])
-    b.button("Lanjut: kenali datanya", icon=":material/arrow_forward:", icon_position="right", type="primary",
-             on_click=ke_tahap, args=("data",), width="stretch", key="ke_data")
+    sampul(
+        f"{KELOMPOK} · {MATA_KULIAH}", 'Tim di balik <em>Unboxing Data</em>',
+        f"Kami menelusuri <b>{fnum(n)} ulasan</b> iPhone 15 Pink 128 GB di Shopee untuk melihat "
+        "kapan pembeli menulis, apa yang mereka bahas, dan seberapa baik panjang ulasan dapat diprediksi.",
+        intro=True,
+    )
+    with st.container(key="intro_actions"):
+        a, b = st.columns(2, gap="small")
+        a.button("Kenali datanya", icon=":material/arrow_forward:", icon_position="right", type="primary",
+                 on_click=ke_tahap, args=("data",), width="stretch", key="ke_data")
+        b.button("Buka Overview", icon=":material/insights:", on_click=go_to, args=("overview",),
+                 width="stretch", key="tim_overview")
 
+    md(f'<div class="ud ud-cap"><h2>Anggota kelompok</h2><span>{len(TIM)} anggota</span></div>')
+    kartu = []
+    for anggota in TIM:
+        # Jika profil belum diisi, tampilkan identitas kosong secara ringkas.
+        nama = anggota["nama"]
+        belum_diisi = re.fullmatch(r"Nama Anggota (\d+)", nama)
+        if belum_diisi:
+            nama = f'Anggota {belum_diisi[1]}'
+        avatar = icon("user", 24) if belum_diisi and not anggota.get("foto") else _foto_html(anggota)
+        rincian = "".join(
+            f'<div class="{cls}">{esc(anggota[k])}</div>'
+            for k, cls, bawaan in [("nim", "nim", "NIM anggota"), ("peran", "role", "Peran"),
+                                   ("tugas", "task", "Tuliskan kontribusi anggota di sini.")]
+            if anggota.get(k) and anggota[k] != bawaan
+        )
+        kartu.append(f'<div class="ud-member"><div class="av">{avatar}</div><div class="nm">{esc(nama)}</div>{rincian}</div>')
+    kol = len(TIM) if len(TIM) <= 5 else int(np.ceil(len(TIM) / 2))
+    if kartu:
+        md(f'<div class="ud ud-team" style="--cols:{kol}">{"".join(kartu)}</div>')
+    proyek = [("phone", "Objek", "Apple iPhone 15 128 GB Pink"), ("store", "Platform", "Shopee Indonesia"),
+              ("calendar", "Periode ulasan", f"{tgl(df_all['Waktu_Ulasan'].min())} – {tgl(df_all['Waktu_Ulasan'].max())}"),
+              ("sliders", "Alat analisis", "R · Python Streamlit")]
+    md('<div class="ud ud-spec">' + "".join(
+        f'<div><div class="k">{icon(i, 13)}{k}</div><div class="d">{t}</div></div>' for i, k, t in proyek) + '</div>')
 
 # =============================================================================
 # TAHAP 2 · KENALI DATA  (seluruh data)
@@ -879,66 +1250,75 @@ def grafik_tren(d, mode, sorot=None):
 
 
 def hal_overview():
-    judul("01", "Overview", "Siapa yang menulis ulasan, dan kapan?",
-          "<b>Apa yang dianalisis:</b> volume ulasan, proporsi pembeli yang menulis teks, dan pola waktu ulasan "
-          "sesuai filter yang dipilih.")
+    sampul(
+        "Shopee Indonesia · 128 GB", 'Ulasan iPhone 15 <em>Pink</em>',
+        "Berapa banyak pembeli yang menulis teks, dan kapan ulasan paling ramai?",
+    )
+    filter_bar()
     butuh_data()
     n, nt = len(df), int(df["Ada_Teks"].sum())
     per_bulan = df.groupby("Bulan").size()
     puncak, npuncak = per_bulan.idxmax(), int(per_bulan.max())
-    temuan(f"Dari <span class='hl'>{fnum(n)}</span> ulasan, <span class='hl'>{fnum(nt / n * 100, 1)}%</span> "
-           f"menulis teks. Bulan tersibuk adalah <span class='hl'>{BULAN[puncak.month - 1]} {puncak.year}</span> "
-           f"dengan <span class='hl'>{npuncak}</span> ulasan.")
     asp = {nm: int(df[f"Isi_{nm}"].sum()) for nm in ASPEK.values()}
     kpis([
-        dict(label="Total ulasan", value=fnum(n), note="sesuai filter aktif", ic="message", accent=True),
-        dict(label="Menulis teks", value=fnum(nt / n * 100, 1), unit="%", note=f"<b>{nt}</b> pembeli menulis ulasan", ic="text"),
+        dict(label="Total ulasan", value=fnum(n), note="dalam pilihan filter", ic="message", accent=True),
+        dict(label="Menulis teks", value=fnum(nt / n * 100, 1), unit="%", note=f"<b>{fnum(nt)}</b> ulasan berisi teks", ic="text"),
         dict(label="Median panjang", value=fnum(dft["Panjang"].median(), 1) if nt else "–", unit="karakter",
-             note="pada ulasan berteks", ic="ruler"),
-        dict(label="Isi aspek kinerja", value=str(asp["Kinerja"]), note=f"vs fitur <b>{asp['Fitur']}</b> dan harga <b>{asp['Harga']}</b>", ic="star"),
+             note="dari ulasan berteks", ic="ruler"),
+        dict(label="Isi aspek kinerja", value=str(asp["Kinerja"]),
+             note=f"Fitur <b>{asp['Fitur']}</b> · Harga <b>{asp['Harga']}</b>", ic="star"),
     ])
 
-    with card("tren"):
-        h1, h2, h3 = st.columns([2.2, 1.3, 1.1], vertical_alignment="center")
-        with h1:
-            ch("Tren ulasan per bulan", "Arahkan kursor ke titik untuk melihat detail per bulan")
-        mode = h2.segmented_control("Tampilan", ["Jumlah", "% Detail"], default="Jumlah", key="tren_mode",
-                                    label_visibility="collapsed") or "Jumlah"
-        putar = h3.button("Putar per tahun", icon=":material/play_arrow:", type="primary", width="stretch")
-        ket, slot = st.empty(), st.empty()
-        if putar:
-            for th in sorted(df["Tahun"].unique()):
-                ket.markdown(f"<span class='bdg'><i style='background:{BRAND}'></i>Menampilkan {th}</span>",
-                             unsafe_allow_html=True)
-                slot.plotly_chart(grafik_tren(df, mode, th), width="stretch", config=PLOT_CFG, key=f"tren_{th}")
-                time.sleep(1.3)
-        ket.empty()
-        slot.plotly_chart(grafik_tren(df, mode), width="stretch", config=PLOT_CFG, key="tren_all")
-    st.write("")
+    with st.container(key="overview_charts"):
+        tren, komposisi = st.columns([1.65, 1], gap="medium")
+        with tren:
+            with card("tren", "Tren ulasan per bulan", "Volume ulasan atau persentase Detail dari ulasan berteks"):
+                with st.container(key="chart_trend_controls"):
+                    a, b = st.columns([1.1, 1], gap="small", vertical_alignment="center")
+                    mode = a.segmented_control("Tampilan", ["Jumlah", "% Detail"], default="Jumlah",
+                                               key="tren_mode", label_visibility="collapsed") or "Jumlah"
+                    putar = b.button("Putar per tahun", icon=":material/play_arrow:", key="putar_tren")
+                ket, slot = st.empty(), st.empty()
+                if putar:
+                    for th in sorted(df["Tahun"].unique()):
+                        ket.markdown(f"<span class='bdg'><i style='background:{BRAND}'></i>Menampilkan {th}</span>",
+                                     unsafe_allow_html=True)
+                        slot.plotly_chart(grafik_tren(df, mode, th), width="stretch", config=PLOT_CFG, key=f"tren_{th}")
+                        time.sleep(1.3)
+                ket.empty()
+                slot.plotly_chart(grafik_tren(df, mode), width="stretch", config=PLOT_CFG, key="tren_all")
+        with komposisi:
+            with card("komposisi", "Komposisi ulasan", "Porsi tiap kategori dari seluruh ulasan terpilih"):
+                cnt = df["Kategori"].value_counts()
+                batas = 0
+                ruas, baris = [], []
+                for kat in URUTAN_KAT:
+                    jumlah = int(cnt.get(kat, 0))
+                    warna = WARNA_KAT[kat]
+                    ruas.append(f"{warna} {100 * batas / n:.4f}% {100 * (batas + jumlah) / n:.4f}%")
+                    batas += jumlah
+                    baris.append(f'<div class="r"><i style="background:{warna}"></i><span>{kat}</span>'
+                                 f'<span class="n">{fnum(jumlah)}</span><span class="p">{fnum(jumlah / n * 100, 1)}%</span></div>')
+                md(f'<div class="ud"><div class="ud-donut" aria-hidden="true" style="background:conic-gradient({", ".join(ruas)})">'
+                   f'<div class="hole"><strong>{fnum(n)}</strong><small>ulasan</small></div></div>'
+                   f'<div class="ud-leg">{"".join(baris)}</div>'
+                   f'<div class="ud-cat-note"><b>Detail</b> ≥ {ss.ambang} karakter. '
+                   f'<b>Singkat</b> memiliki teks di bawah ambang itu.</div></div>')
 
-    a, b = st.columns([1.25, 1], gap="medium")
-    with a:
-        with card("komposisi", "Menulis teks vs hanya menilai", "Komposisi ulasan menurut kategori panjang"):
-            cnt = df["Kategori"].value_counts()
-            segs = "".join(f'<div style="width:{cnt.get(k, 0) / n * 100:.2f}%;background:{WARNA_KAT[k]}" '
-                           f'title="{k}: {cnt.get(k, 0)}"></div>' for k in URUTAN_KAT if cnt.get(k, 0))
-            leg = "".join(f'<div class="r"><i style="background:{WARNA_KAT[k]}"></i><span>{k}</span>'
-                          f'<span class="n">{cnt.get(k, 0)}</span><span class="p">{fnum(cnt.get(k, 0) / n * 100, 1)}%</span></div>'
-                          for k in URUTAN_KAT)
-            md(f'<div class="ud" style="padding:8px 0 10px"><div class="ud-big">{fnum(nt / n * 100, 1)}%'
-               f'<small>menulis teks</small></div><div class="ud-split">{segs}</div><div class="ud-leg">{leg}</div>'
-               f'<div style="font-size:.78rem;color:#80808C;margin-top:12px">Detail = berteks ≥ {ss.ambang} karakter · '
-               f'Singkat = berteks &lt; {ss.ambang} karakter</div></div>')
-    with b:
-        with card("top_bulan", "5 bulan tersibuk", "Jumlah ulasan per bulan, sesuai filter"):
+    kiri, kanan = st.columns([1.25, 1], gap="medium")
+    with kiri:
+        with card("top_bulan", "5 bulan tersibuk", "Urutan berdasarkan jumlah ulasan pada periode terpilih"):
             top5 = per_bulan.sort_values(ascending=False).head(5)
             md('<div class="ud ud-rank" style="padding:6px 0 10px">' + "".join(
                 f'<div class="r"><span>{BULAN[p.month - 1]} {p.year}</span><div class="bar"><div style="width:{v / top5.max() * 100:.1f}%"></div></div>'
                 f'<span class="n">{v}</span></div>' for p, v in top5.items()) + '</div>')
+    with kanan:
+        temuan(f"Dari <span class='hl'>{fnum(n)}</span> ulasan, <span class='hl'>{fnum(nt / n * 100, 1)}%</span> "
+               f"menulis teks. Bulan tersibuk adalah <span class='hl'>{BULAN[puncak.month - 1]} {puncak.year}</span> "
+               f"dengan <span class='hl'>{npuncak}</span> ulasan.")
     insight("Sebagian besar pembeli mau menulis ulasan, jadi teks ulasan cukup kaya untuk dianalisis. Lonjakan "
             "ulasan pada bulan tertentu kemungkinan terkait periode promo atau penjualan besar, bukan perubahan "
             "produk. Aspek kinerja jauh lebih sering diisi daripada fitur dan harga.")
-
 
 # =============================================================================
 # 02 · WAKTU & PANJANG  (terfilter)
@@ -1574,7 +1954,7 @@ def _reset_hal():
 
 def hal_cari():
     judul("06", "Lampiran", "Cari ulasan asli",
-          "Telusuri teks ulasan berdasarkan kata kunci. Filter di sidebar tetap berlaku.")
+          "Telusuri teks ulasan berdasarkan kata kunci. Filter tanggal, tahun, dan kategori di bagian atas tetap berlaku.")
     butuh_data()
     with card("cari"):
         a, b, c = st.columns([2.4, 1.2, .8], vertical_alignment="bottom")
