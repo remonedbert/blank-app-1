@@ -1076,8 +1076,7 @@ def hal_tim():
     kol = len(TIM) if len(TIM) <= 5 else int(np.ceil(len(TIM) / 2))
     if kartu:
         md(f'<div class="ud ud-team" style="--cols:{kol}">{"".join(kartu)}</div>')
-  proyek = [
-    ("phone", "Objek", "Apple iPhone 15 128 GB Pink"),
+  proyek = [("phone", "Objek", "Apple iPhone 15 128 GB Pink"),
     ("store", "Platform", "Shopee Indonesia"),
     ("store", "Market", "iBox Indonesia"),
     ("calendar", "Periode ulasan",
