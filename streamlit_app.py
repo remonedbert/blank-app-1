@@ -433,7 +433,7 @@ div[class*="st-key-card_"] {background:white;border:1px solid var(--line);border
 .ud-ch .t {margin:0;font-weight:750;font-size:1.05rem;letter-spacing:-.03em;line-height:1.35;color:var(--ink);}
 .ud-ch .s {font-size:.79rem;color:var(--ink2);line-height:1.55;margin-top:3px;}
 .ud-ch .b {border:1px solid var(--line);border-radius:6px;padding:3px 8px;font-size:.68rem;font-weight:700;line-height:1.35;color:var(--ink2);text-align:center;}
-.ud-kpis {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;}
+.ud-kpis {display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;}
 .ud-kpi {min-width:0;display:flex;flex-direction:column;align-items:stretch;border-radius:14px;border:1px solid var(--line);background:white;padding:14px 16px 13px;}
 .ud-kpi.accent {border-color:#F2C1D4;background:var(--pale);}
 .ud-kpi .top {display:flex;justify-content:space-between;align-items:center;gap:6px;}
