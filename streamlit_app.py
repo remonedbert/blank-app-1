@@ -1073,19 +1073,23 @@ def hal_tim():
             if anggota.get(k) and anggota[k] != bawaan
         )
         kartu.append(f'<div class="ud-member"><div class="av">{avatar}</div><div class="nm">{esc(nama)}</div>{rincian}</div>')
-    kol = len(TIM) if len(TIM) <= 5 else int(np.ceil(len(TIM) / 2))
+        kol = len(TIM) if len(TIM) <= 5 else int(np.ceil(len(TIM) / 2))
     if kartu:
         md(f'<div class="ud ud-team" style="--cols:{kol}">{"".join(kartu)}</div>')
-  proyek = [("phone", "Objek", "Apple iPhone 15 128 GB Pink"),
-    ("store", "Platform", "Shopee Indonesia"),
-    ("store", "Market", "iBox Indonesia"),
-    ("calendar", "Periode ulasan",
-     f"{tgl(df_all['Waktu_Ulasan'].min())} – {tgl(df_all['Waktu_Ulasan'].max())}"),
-    ("sliders", "Alat analisis", "R · Python Streamlit")
-]  
-  md('<div class="ud ud-spec">' + "".join(
-        f'<div><div class="k">{icon(i, 13)}{k}</div><div class="d">{t}</div></div>' for i, k, t in proyek) + '</div>')
 
+    proyek = [
+        ("phone", "Objek", "Apple iPhone 15 128 GB Pink"),
+        ("store", "Platform", "Shopee Indonesia"),
+        ("store", "Market", "iBox Indonesia"),
+        ("calendar", "Periode ulasan",
+         f"{tgl(df_all['Waktu_Ulasan'].min())} – {tgl(df_all['Waktu_Ulasan'].max())}"),
+        ("sliders", "Alat analisis", "R · Python Streamlit")
+    ]
+
+    md('<div class="ud ud-spec">' + "".join(
+        f'<div><div class="k">{icon(i, 13)}{k}</div><div class="d">{t}</div></div>'
+        for i, k, t in proyek
+    ) + '</div>')
 # =============================================================================
 # TAHAP 2 · KENALI DATA  (seluruh data)
 # =============================================================================
